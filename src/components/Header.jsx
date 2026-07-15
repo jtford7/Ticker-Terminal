@@ -1,0 +1,86 @@
+import { fmtPct, fmtPrice, colorClassForSign, fmtClock, isNum } from '../lib/format.js';
+
+function sanitizeTicker(raw) {
+  return raw.toUpperCase().replace(/[^A-Z0-9.]/g, '');
+}
+
+export default function Header({
+  inputValue,
+  onInputChange,
+  onSubmit,
+  loadedSymbol,
+  quote,
+  profile,
+  dataAge,
+  headerLoading,
+  apiKeySet,
+  onOpenSettings,
+}) {
+  function handleChange(e) {
+    onInputChange(sanitizeTicker(e.target.value));
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (inputValue) onSubmit(inputValue);
+  }
+
+  const price = quote?.c;
+  const change = quote?.d;
+  const changePct = quote?.dp;
+  const exchange = profile?.exchange || 'US EQUITY';
+  const name = profile?.name;
+
+  return (
+    <header className="topbar">
+      <div className="topbar-row1">
+        <span className="brand">TICKER TERMINAL</span>
+        <form className="ticker-form" onSubmit={handleSubmit}>
+          <input
+            className="ticker-input"
+            type="text"
+            value={inputValue}
+            onChange={handleChange}
+            placeholder="TICKER"
+            maxLength={15}
+            aria-label="Ticker symbol"
+          />
+          <button type="submit" disabled={!inputValue}>
+            Load
+          </button>
+        </form>
+        <span className="spacer" />
+        <button
+          type="button"
+          className="gear-btn"
+          onClick={onOpenSettings}
+          title="Configure Finnhub API key"
+          aria-label="API key settings"
+        >
+          {apiKeySet ? 'API KEY ⚙' : 'SET API KEY ⚙'}
+        </button>
+      </div>
+
+      {loadedSymbol && (
+        <div className="topbar-row2">
+          <span className="quote-symbol">
+            {loadedSymbol} {exchange}
+            {name ? ` — ${name}` : ''}
+          </span>
+          {headerLoading ? (
+            <span className="cursor-blink">▮</span>
+          ) : (
+            <>
+              <span className="quote-price num">{fmtPrice(price) ?? <span className="na">— n/a</span>}</span>
+              <span className={`num ${colorClassForSign(changePct)}`}>
+                {isNum(change) ? `${change >= 0 ? '+' : ''}${change.toFixed(2)} ` : ''}
+                {fmtPct(changePct) ?? <span className="na">n/a</span>}
+              </span>
+            </>
+          )}
+          {dataAge && <span className="data-age">as of {fmtClock(dataAge)}</span>}
+        </div>
+      )}
+    </header>
+  );
+}

@@ -1,0 +1,65 @@
+import { cache } from './cache.js';
+
+const BASE = 'https://finnhub.io/api/v1';
+
+function dateStr(d) {
+  return d.toISOString().slice(0, 10);
+}
+
+async function cachedGet(cacheKey, url) {
+  const hit = cache.get(cacheKey);
+  if (hit !== undefined) return hit;
+
+  const res = await fetch(url);
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('invalid_api_key');
+    }
+    if (res.status === 429) {
+      throw new Error('rate_limited');
+    }
+    throw new Error(`finnhub_http_${res.status}`);
+  }
+
+  const json = await res.json();
+  cache.set(cacheKey, json);
+  return json;
+}
+
+export async function getQuote(symbol, apiKey) {
+  const key = `${symbol}:quote`;
+  const url = `${BASE}/quote?symbol=${encodeURIComponent(symbol)}&token=${apiKey}`;
+  return cachedGet(key, url);
+}
+
+export async function getProfile(symbol, apiKey) {
+  const key = `${symbol}:profile2`;
+  const url = `${BASE}/stock/profile2?symbol=${encodeURIComponent(symbol)}&token=${apiKey}`;
+  return cachedGet(key, url);
+}
+
+export async function getMetrics(symbol, apiKey) {
+  const key = `${symbol}:metric`;
+  const url = `${BASE}/stock/metric?symbol=${encodeURIComponent(symbol)}&metric=all&token=${apiKey}`;
+  return cachedGet(key, url);
+}
+
+export async function getEarningsCalendar(symbol, apiKey) {
+  const key = `${symbol}:earnings`;
+  const from = dateStr(new Date());
+  const to = dateStr(new Date(Date.now() + 120 * 24 * 60 * 60 * 1000));
+  const url = `${BASE}/calendar/earnings?from=${from}&to=${to}&symbol=${encodeURIComponent(
+    symbol
+  )}&token=${apiKey}`;
+  return cachedGet(key, url);
+}
+
+export async function getCompanyNews(symbol, apiKey) {
+  const key = `${symbol}:news`;
+  const from = dateStr(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000));
+  const to = dateStr(new Date());
+  const url = `${BASE}/company-news?symbol=${encodeURIComponent(
+    symbol
+  )}&from=${from}&to=${to}&token=${apiKey}`;
+  return cachedGet(key, url);
+}

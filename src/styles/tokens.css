@@ -1,0 +1,13 @@
+:root {
+  --amber: #ffb000;
+  --green: #00d964;
+  --red: #ff4136;
+  --cyan: #5dd9ff;
+  --bg: #0a0c0a;
+  --panel: #12140f;
+  --line: #2a2e24;
+  --text: #d8dcd3;
+  --muted: #7a8070;
+
+  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+}
