@@ -103,9 +103,13 @@ standing free tier, just a short trial for new accounts.
 - Every real network call funnels through one of two shared rate limiters
   (`src/lib/rateLimiter.js`): 55/min for Finnhub (headroom under its 60/min free-tier cap) and a
   conservative 30/min for the Yahoo candle proxy (unofficial endpoint, no published limit). A full
-  503-ticker S&P 500 scan takes on the order of 25-30 minutes as a result — the UI shows an
-  estimate and fills in results as each ticker finishes rather than blocking until the whole scan
-  completes.
+  503-ticker S&P 500 scan takes on the order of 25-30 minutes as a result, but that cost is paid
+  once: results (and the timestamp of when each ticker was scanned) are persisted to `localStorage`
+  under `tt_screener_results_v1` as they come in, and both the Screener and Trends tabs stay
+  mounted permanently once visited (hidden via CSS on tab switch, not unmounted), so a page reload
+  or navigating to another tab mid-scan doesn't lose progress. "Scan Watchlist" is incremental by
+  default — it only re-fetches tickers that are new or scanned more than 24h ago (hover a Grade
+  cell to see when it was last scanned); "Rescan All" forces a full refresh regardless of age.
 - **Trends**: shows each watchlist ticker's current grade vs. its previous one, with the score
   delta and an ▲/▼ direction. Grade history is recorded client-side (`tt_grade_history_v1`) once
   per ticker per day, every time you scan the Screener — there's no server-side scheduler, so a

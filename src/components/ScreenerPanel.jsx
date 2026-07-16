@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Panel from './Panel.jsx';
 import { getQuote, getProfile, getMetrics } from '../lib/finnhub.js';
 import { getCandles } from '../lib/candles.js';
@@ -13,10 +13,12 @@ import {
   addManyToWatchlist,
   removeFromWatchlist,
 } from '../lib/watchlist.js';
-import { fmtPrice, fmtPct, fmtMarketCapFromMillions, colorClassForSign } from '../lib/format.js';
+import { loadScreenerResults, saveScreenerResults } from '../lib/screenerResults.js';
+import { fmtPrice, fmtPct, fmtMarketCapFromMillions, colorClassForSign, fmtDateTime } from '../lib/format.js';
 import { SP500_COMPANIES, SP500_SECTORS } from '../data/sp500.js';
 
 const PAGE_SIZE = 50;
+const STALE_MS = 24 * 60 * 60 * 1000; // scans older than this count as stale for incremental rescans
 
 function marketCapBand(mcapMillions) {
   if (mcapMillions == null) return null;
@@ -53,7 +55,7 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [sectorToAdd, setSectorToAdd] = useState(SP500_SECTORS[0]);
-  const [results, setResults] = useState({});
+  const [results, setResults] = useState(() => loadScreenerResults());
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [marketCapFilter, setMarketCapFilter] = useState('any');
@@ -61,6 +63,13 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   const [sortKey, setSortKey] = useState('grade');
   const [sortDir, setSortDir] = useState(-1);
   const [currentPage, setCurrentPage] = useState(0);
+
+  // Persisted so a scan survives a page reload, not just a tab switch --
+  // otherwise the ~25-30min it takes to cover the whole S&P 500 would be
+  // lost the moment the browser tab closes.
+  useEffect(() => {
+    saveScreenerResults(results);
+  }, [results]);
 
   function persistWatchlist(next) {
     setWatchlist(next);
@@ -145,22 +154,31 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
 
       setResults((prev) => ({
         ...prev,
-        [ticker]: { quote, profile, quality, value, momentum, grade, loading: false, error: false },
+        [ticker]: { quote, profile, quality, value, momentum, grade, loading: false, error: false, scannedAt: Date.now() },
       }));
     } catch {
-      setResults((prev) => ({ ...prev, [ticker]: { loading: false, error: true } }));
+      setResults((prev) => ({ ...prev, [ticker]: { ...(prev[ticker] || {}), loading: false, error: true } }));
     }
   }
 
-  async function scanAll() {
+  function isStale(ticker) {
+    const r = results[ticker];
+    if (!r || r.error || !r.scannedAt) return true;
+    return Date.now() - r.scannedAt > STALE_MS;
+  }
+
+  async function scanAll({ force = false } = {}) {
     if (!apiKey || watchlist.length === 0 || scanning) return;
+    const targets = force ? watchlist : watchlist.filter(isStale);
+    if (targets.length === 0) return;
+
     setScanning(true);
-    setProgress({ done: 0, total: watchlist.length });
+    setProgress({ done: 0, total: targets.length });
 
     await Promise.allSettled(
-      watchlist.map(async (ticker) => {
+      targets.map(async (ticker) => {
         await scanOne(ticker);
-        setProgress((prev) => ({ done: prev.done + 1, total: watchlist.length }));
+        setProgress((prev) => ({ done: prev.done + 1, total: targets.length }));
       })
     );
 
@@ -176,6 +194,8 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
     }
     setCurrentPage(0);
   }
+
+  const staleCount = watchlist.filter(isStale).length;
 
   const filteredSortedRows = watchlist
     .map((ticker) => ({ ticker, r: results[ticker] || {} }))
@@ -269,8 +289,26 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       )}
 
       <div className="portfolio-toolbar" style={{ marginBottom: 10 }}>
-        <button type="button" className="amber" onClick={scanAll} disabled={!apiKey || watchlist.length === 0 || scanning}>
-          {scanning ? `Scanning ${progress.done}/${progress.total}...` : 'Scan Watchlist'}
+        <button
+          type="button"
+          className="amber"
+          onClick={() => scanAll({ force: false })}
+          disabled={!apiKey || staleCount === 0 || scanning}
+          title="Only fetches tickers never scanned or scanned more than 24h ago"
+        >
+          {scanning
+            ? `Scanning ${progress.done}/${progress.total}...`
+            : staleCount === 0 && watchlist.length > 0
+            ? 'All Up To Date'
+            : `Scan Watchlist (${staleCount} new/stale)`}
+        </button>
+        <button
+          type="button"
+          onClick={() => scanAll({ force: true })}
+          disabled={!apiKey || watchlist.length === 0 || scanning}
+          title="Re-fetches every ticker regardless of when it was last scanned"
+        >
+          Rescan All
         </button>
         <span className="spacer" />
         <select value={marketCapFilter} onChange={(e) => { setMarketCapFilter(e.target.value); setCurrentPage(0); }}>
@@ -290,10 +328,11 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       </div>
 
       {!apiKey && <p className="footnote">Set a Finnhub API key (gear icon) to scan your watchlist.</p>}
-      {watchlist.length > 20 && (
+      {watchlist.length > 20 && staleCount > 0 && (
         <p className="footnote">
-          {watchlist.length} tickers on your watchlist — at Finnhub's free-tier rate limit, a full scan takes roughly{' '}
-          {Math.ceil((watchlist.length * 3) / 55)} minute(s). Results fill in as each ticker finishes.
+          {staleCount} of {watchlist.length} tickers are new or scanned more than 24h ago — at Finnhub's free-tier
+          rate limit, scanning them takes roughly {Math.ceil((staleCount * 3) / 55)} minute(s). Results fill in as
+          each ticker finishes and are saved, so a page reload or tab switch won't lose progress.
         </p>
       )}
 
@@ -336,7 +375,11 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                         {r.loading ? '' : fmtPct(r.quote?.dp) ?? <span className="na">n/a</span>}
                       </td>
                       <td className="right num">{fmtMarketCapFromMillions(r.profile?.marketCapitalization) ?? <span className="na">n/a</span>}</td>
-                      <td className={`right ${gradeColorClass(r.grade?.letter)}`} style={{ fontWeight: 700 }}>
+                      <td
+                        className={`right ${gradeColorClass(r.grade?.letter)}`}
+                        style={{ fontWeight: 700 }}
+                        title={r.scannedAt ? `scanned ${fmtDateTime(r.scannedAt)}${isStale(ticker) ? ' (stale)' : ''}` : undefined}
+                      >
                         {r.error ? <span className="na">err</span> : r.grade?.letter ?? <span className="na">n/a</span>}
                       </td>
                       <td className="right">
@@ -385,9 +428,12 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       )}
       <p className="footnote">
         Click a row to open it in the Terminal tab. Scans are rate-limited to stay under Finnhub's free-tier cap, so a
-        large watchlist may take a while. Grades use the same Composite Score as the Terminal tab. "Add Sector" adds
-        every S&amp;P 500 constituent in that sector (S&amp;P 500 sectors top out well under 100 names, so this is the
-        full set, not a market-cap-ranked top 100).
+        large watchlist may take a while — but results are saved to this browser as they come in, so they survive a
+        page reload or switching tabs, and "Scan Watchlist" only re-fetches tickers that are new or scanned more than
+        24h ago (hover a Grade cell to see when it was last scanned). Use "Rescan All" to force a fresh pull on
+        everything. Grades use the same Composite Score as the Terminal tab. "Add Sector" adds every S&amp;P 500
+        constituent in that sector (S&amp;P 500 sectors top out well under 100 names, so this is the full set, not a
+        market-cap-ranked top 100).
       </p>
     </Panel>
   );

@@ -224,56 +224,59 @@ export default function App() {
         ))}
       </div>
 
-      {activeTab === 'terminal' && (
-        <>
-          {loadedSymbol && (
-            <ScorePanel
-              quality={qualityScore}
-              value={valueScore}
-              momentum={momentumScore}
-              macro={macroScore}
-              grade={overallGrade}
-              loading={loading.metrics || loading.technicals || macroLoading}
-              fredKeySet={Boolean(fredKey) && !macroError}
-            />
+      {/* All three tabs stay mounted once visited (hidden via CSS, not
+          unmounted) so an in-progress Screener scan survives switching
+          tabs instead of being silently orphaned mid-scan. */}
+      <div style={{ display: activeTab === 'terminal' ? 'block' : 'none' }}>
+        {loadedSymbol && (
+          <ScorePanel
+            quality={qualityScore}
+            value={valueScore}
+            momentum={momentumScore}
+            macro={macroScore}
+            grade={overallGrade}
+            loading={loading.metrics || loading.technicals || macroLoading}
+            fredKeySet={Boolean(fredKey) && !macroError}
+          />
+        )}
+
+        <div className={`terminal-grid ${loadedSymbol ? '' : 'no-symbol'}`}>
+          {loadedSymbol ? (
+            <>
+              <SnapshotPanel
+                quote={data.quote}
+                profile={data.profile}
+                metrics={data.metrics}
+                latestVolume={latestVolume}
+                loading={loading.quote || loading.profile || loading.metrics}
+                error={errors.quote || errors.profile || errors.metrics}
+              />
+              <FundamentalsPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
+              <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
+              <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
+              <CatalystsPanel
+                earnings={data.earnings}
+                news={data.news}
+                loading={loading.earnings || loading.news}
+                error={errors.earnings && errors.news}
+              />
+            </>
+          ) : (
+            <div className="panel area-intro">
+              <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
+            </div>
           )}
+          <PortfolioPanel apiKey={apiKey} />
+        </div>
+      </div>
 
-          <div className={`terminal-grid ${loadedSymbol ? '' : 'no-symbol'}`}>
-            {loadedSymbol ? (
-              <>
-                <SnapshotPanel
-                  quote={data.quote}
-                  profile={data.profile}
-                  metrics={data.metrics}
-                  latestVolume={latestVolume}
-                  loading={loading.quote || loading.profile || loading.metrics}
-                  error={errors.quote || errors.profile || errors.metrics}
-                />
-                <FundamentalsPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
-                <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
-                <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
-                <CatalystsPanel
-                  earnings={data.earnings}
-                  news={data.news}
-                  loading={loading.earnings || loading.news}
-                  error={errors.earnings && errors.news}
-                />
-              </>
-            ) : (
-              <div className="panel area-intro">
-                <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
-              </div>
-            )}
-            <PortfolioPanel apiKey={apiKey} />
-          </div>
-        </>
-      )}
-
-      {activeTab === 'screener' && (
+      <div style={{ display: activeTab === 'screener' ? 'block' : 'none' }}>
         <ScreenerPanel apiKey={apiKey} fredKey={fredKey} macroScore={macroScore} onOpenTicker={openTicker} />
-      )}
+      </div>
 
-      {activeTab === 'trends' && <TrendsPanel onOpenTicker={openTicker} />}
+      <div style={{ display: activeTab === 'trends' ? 'block' : 'none' }}>
+        <TrendsPanel onOpenTicker={openTicker} />
+      </div>
 
       {settingsOpen && (
         <ApiKeyModal
