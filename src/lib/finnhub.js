@@ -1,4 +1,5 @@
 import { cache } from './cache.js';
+import { throttle } from './rateLimiter.js';
 
 const BASE = 'https://finnhub.io/api/v1';
 
@@ -6,9 +7,16 @@ function dateStr(d) {
   return d.toISOString().slice(0, 10);
 }
 
-async function cachedGet(cacheKey, url) {
-  const hit = cache.get(cacheKey);
-  if (hit !== undefined) return hit;
+async function cachedGet(cacheKey, url, { bypassCache = false } = {}) {
+  if (!bypassCache) {
+    const hit = cache.get(cacheKey);
+    if (hit !== undefined) return hit;
+  }
+
+  // Every real network call (cache misses, and bypassCache polls) is
+  // throttled here so a Screener scan across many tickers can't blow
+  // through Finnhub's free-tier 60/min cap.
+  await throttle();
 
   const res = await fetch(url);
   if (!res.ok) {
@@ -26,10 +34,10 @@ async function cachedGet(cacheKey, url) {
   return json;
 }
 
-export async function getQuote(symbol, apiKey) {
+export async function getQuote(symbol, apiKey, opts) {
   const key = `${symbol}:quote`;
   const url = `${BASE}/quote?symbol=${encodeURIComponent(symbol)}&token=${apiKey}`;
-  return cachedGet(key, url);
+  return cachedGet(key, url, opts);
 }
 
 export async function getProfile(symbol, apiKey) {

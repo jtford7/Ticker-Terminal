@@ -2,7 +2,7 @@
 
 Single-page stock research dashboard in a Bloomberg-terminal aesthetic. Enter a ticker to see
 fundamentals, valuation, technicals, and catalysts; track manually-entered holdings in the
-Portfolio panel.
+Portfolio panel; rank a watchlist and track grade changes over time in the Screener/Trends tabs.
 
 ## Stack
 
@@ -84,6 +84,25 @@ standing free tier, just a short trial for new accounts.
   meaningful) rather than a misleading ratio — same principle applied in the Valuation panel.
 - Informational only, same as the Technicals trend verdict — it never renders buy/sell
   instructions.
+
+## Screener &amp; Trends tabs
+
+- **Screener**: maintain a watchlist (persisted to `localStorage` under `tt_watchlist_v1`), then
+  "Scan Watchlist" to fetch quote/fundamentals/valuation/technicals for every ticker in it and
+  rank them by the same Composite Score used in the Terminal tab. Filter by market-cap band or
+  minimum grade, sort by clicking a column header, click a row to open it in the Terminal tab.
+- Realistically scoped to a curated watchlist (tens of tickers), not the whole market — Finnhub's
+  free tier caps out at 60 calls/minute and there's no meaningful free full-market screener
+  endpoint, so every real network call funnels through `src/lib/rateLimiter.js` (55 calls/min
+  headroom) to keep a scan from tripping the rate limit.
+- **Trends**: shows each watchlist ticker's current grade vs. its previous one, with the score
+  delta and an ▲/▼ direction. Grade history is recorded client-side (`tt_grade_history_v1`) once
+  per ticker per day, every time you scan the Screener — there's no server-side scheduler, so a
+  ticker only accumulates history on days you actually run a scan.
+- "Real-time": the Terminal tab auto-refreshes the loaded ticker's quote every 45 seconds
+  (bypassing the normal 5-minute cache) so the price updates without a manual reload. This makes
+  the *display* live — the underlying Finnhub free-tier quote data is itself delayed (~15 minutes
+  is standard for free U.S. equity data); true tick-by-tick real-time would need a paid feed.
 
 ## Portfolio
 

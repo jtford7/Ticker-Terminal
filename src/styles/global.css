@@ -632,3 +632,49 @@ tbody tr:hover {
   letter-spacing: 0.06em;
   margin-bottom: 4px;
 }
+
+/* ---------- full-width tab panels (screener / trends) ---------- */
+
+.area-full {
+  width: 100%;
+}
+
+th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+th.sortable:hover {
+  color: var(--amber);
+}
+
+/* ---------- tab bar ---------- */
+
+.tab-bar {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.tab-button {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  padding: 9px 20px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tab-button:hover {
+  color: var(--amber);
+}
+
+.tab-button.active {
+  color: var(--amber);
+  background: var(--bg);
+  box-shadow: inset 0 -2px 0 var(--amber);
+}

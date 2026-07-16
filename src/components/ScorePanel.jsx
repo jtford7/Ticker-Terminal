@@ -1,20 +1,7 @@
 import Panel from './Panel.jsx';
 import { GRADE_WEIGHTS } from '../lib/scoring.js';
+import { scoreColorClass, gradeColorClass } from '../lib/gradeDisplay.js';
 import { fmtPct, fmtNum } from '../lib/format.js';
-
-function scoreColorClass(score) {
-  if (score == null) return 'muted';
-  if (score >= 70) return 'green';
-  if (score >= 40) return 'amber';
-  return 'red';
-}
-
-function gradeColorClass(letter) {
-  if (!letter) return 'muted';
-  if (letter === 'A+' || letter === 'A' || letter === 'B') return 'green';
-  if (letter === 'C') return 'amber';
-  return 'red';
-}
 
 function ScoreTile({ label, score, sublabel, na }) {
   return (

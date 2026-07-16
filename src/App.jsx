@@ -8,6 +8,8 @@ import TechnicalsPanel from './components/TechnicalsPanel.jsx';
 import CatalystsPanel from './components/CatalystsPanel.jsx';
 import PortfolioPanel from './components/PortfolioPanel.jsx';
 import ScorePanel from './components/ScorePanel.jsx';
+import ScreenerPanel from './components/ScreenerPanel.jsx';
+import TrendsPanel from './components/TrendsPanel.jsx';
 import { getApiKey, setApiKey as persistApiKey } from './lib/apiKey.js';
 import { getFredKey, setFredKey as persistFredKey } from './lib/fredKey.js';
 import { getQuote, getProfile, getMetrics, getEarningsCalendar, getCompanyNews } from './lib/finnhub.js';
@@ -27,6 +29,7 @@ export default function App() {
   const [apiKey, setApiKeyState] = useState(() => getApiKey());
   const [fredKey, setFredKeyState] = useState(() => getFredKey());
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
+  const [activeTab, setActiveTab] = useState('terminal');
 
   const [inputValue, setInputValue] = useState('');
   const [loadedSymbol, setLoadedSymbol] = useState('');
@@ -83,6 +86,7 @@ export default function App() {
     const symbol = rawSymbol.toUpperCase().trim();
     if (!symbol) return;
 
+    setActiveTab('terminal');
     setLoadedSymbol(symbol);
     setDataAge(null);
     setData(emptyState(null));
@@ -143,6 +147,32 @@ export default function App() {
     setDataAge(new Date());
   }
 
+  // Auto-refresh: re-fetches just the quote (bypassing the 5-minute cache)
+  // every 45s while a ticker is loaded and the Terminal tab is visible, so
+  // price/change update without a manual reload. Paused off-tab to avoid
+  // burning API calls on data the user isn't looking at. Finnhub's free
+  // tier quotes are themselves delayed (~15min is standard for free-tier
+  // US equity data) -- this makes the display live, not the underlying feed.
+  useEffect(() => {
+    if (!loadedSymbol || !apiKey || activeTab !== 'terminal') return;
+    const interval = setInterval(() => {
+      getQuote(loadedSymbol, apiKey, { bypassCache: true })
+        .then((d) => {
+          patchData('quote', d);
+          setDataAge(new Date());
+        })
+        .catch(() => {
+          /* leave the last known quote showing rather than clearing it */
+        });
+    }, 45_000);
+    return () => clearInterval(interval);
+  }, [loadedSymbol, apiKey, activeTab]);
+
+  function openTicker(ticker) {
+    setInputValue(ticker);
+    loadTicker(ticker);
+  }
+
   function handleSaveApiKey(key, newFredKey) {
     persistApiKey(key);
     setApiKeyState(key);
@@ -177,46 +207,73 @@ export default function App() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      {loadedSymbol && (
-        <ScorePanel
-          quality={qualityScore}
-          value={valueScore}
-          momentum={momentumScore}
-          macro={macroScore}
-          grade={overallGrade}
-          loading={loading.metrics || loading.technicals || macroLoading}
-          fredKeySet={Boolean(fredKey) && !macroError}
-        />
+      <div className="tab-bar">
+        {[
+          ['terminal', 'Terminal'],
+          ['screener', 'Screener'],
+          ['trends', 'Trends'],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={`tab-button ${activeTab === key ? 'active' : ''}`}
+            onClick={() => setActiveTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'terminal' && (
+        <>
+          {loadedSymbol && (
+            <ScorePanel
+              quality={qualityScore}
+              value={valueScore}
+              momentum={momentumScore}
+              macro={macroScore}
+              grade={overallGrade}
+              loading={loading.metrics || loading.technicals || macroLoading}
+              fredKeySet={Boolean(fredKey) && !macroError}
+            />
+          )}
+
+          <div className={`terminal-grid ${loadedSymbol ? '' : 'no-symbol'}`}>
+            {loadedSymbol ? (
+              <>
+                <SnapshotPanel
+                  quote={data.quote}
+                  profile={data.profile}
+                  metrics={data.metrics}
+                  latestVolume={latestVolume}
+                  loading={loading.quote || loading.profile || loading.metrics}
+                  error={errors.quote || errors.profile || errors.metrics}
+                />
+                <FundamentalsPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
+                <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
+                <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
+                <CatalystsPanel
+                  earnings={data.earnings}
+                  news={data.news}
+                  loading={loading.earnings || loading.news}
+                  error={errors.earnings && errors.news}
+                />
+              </>
+            ) : (
+              <div className="panel area-intro">
+                <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
+              </div>
+            )}
+            <PortfolioPanel apiKey={apiKey} />
+          </div>
+        </>
       )}
 
-      <div className={`terminal-grid ${loadedSymbol ? '' : 'no-symbol'}`}>
-        {loadedSymbol ? (
-          <>
-            <SnapshotPanel
-              quote={data.quote}
-              profile={data.profile}
-              metrics={data.metrics}
-              latestVolume={latestVolume}
-              loading={loading.quote || loading.profile || loading.metrics}
-              error={errors.quote || errors.profile || errors.metrics}
-            />
-            <FundamentalsPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
-            <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
-            <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
-            <CatalystsPanel
-              earnings={data.earnings}
-              news={data.news}
-              loading={loading.earnings || loading.news}
-              error={errors.earnings && errors.news}
-            />
-          </>
-        ) : (
-          <div className="panel area-intro">
-            <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
-          </div>
-        )}
-        <PortfolioPanel apiKey={apiKey} />
-      </div>
+      {activeTab === 'screener' && (
+        <ScreenerPanel apiKey={apiKey} fredKey={fredKey} macroScore={macroScore} onOpenTicker={openTicker} />
+      )}
+
+      {activeTab === 'trends' && <TrendsPanel onOpenTicker={openTicker} />}
 
       {settingsOpen && (
         <ApiKeyModal
