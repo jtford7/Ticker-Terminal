@@ -157,6 +157,29 @@ Known limitation: `raw.githubusercontent.com` has its own CDN caching layer inde
 app's — a push can take a few minutes to actually show up even though the commit itself succeeds
 immediately. Not a bug, just propagation lag; irrelevant at daily/30-min cadence.
 
+### Broader coverage beyond the S&P 500 (Google Sheets)
+
+The daily scan also merges in NASDAQ/NYSE tickers beyond the S&P 500 — junk securities
+(rights/warrants/units) filtered out, sorted by market cap into batches of ~500 — sourced from a
+published Google Sheet using live `GOOGLEFINANCE()` formulas (`src/data/broadSheets.js` lists the
+published CSV URLs; `src/data/broadTickers.js` has the client-side ticker/name list for the
+Screener's "Add Batch" / "Add All Broad List" buttons).
+
+This is deliberately a **secondary, lower-fidelity source**: it provides live price, change %,
+market cap, and 52-week range, but never a Composite Score — that needs fundamentals
+(margins, growth, ROE) that Sheets doesn't reliably provide, so Grade/Quality/Value/Momentum
+always read "n/a" for these tickers, same as any other missing-data case. Only Finnhub-covered
+S&P 500 names get a full grade. Market cap for ADRs (foreign-primary-listed tickers trading in the
+US, e.g. TSM, ASML, HSBC) is a known soft spot for automated feeds generally, not just this one —
+treat that column as informational for those names, not authoritative.
+
+To extend coverage further: publish another Sheet tab (File → Share → Publish to web → CSV, for
+that specific tab) and add a `{ name, url }` entry to `BROAD_SHEETS` in `src/data/broadSheets.js`
+— no other code changes needed, the next daily scan picks it up automatically. Verified via a
+throwaway GitHub Actions run against 1,000 real tickers across 2 tabs before committing to the
+full ~4,300-ticker build-out: fetches complete in under a second per tab, with a healthy (<1%)
+rate of `#N/A` cells from thin/newly-listed names, no signs of throttling.
+
 ## Portfolio
 
 - Manual entry only (shares, calls, puts). Persisted to `localStorage` under `tt_portfolio_v1`.

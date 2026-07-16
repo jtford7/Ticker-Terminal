@@ -1,8 +1,8 @@
 name: Test Google Sheets fetch
 
-# Throwaway diagnostic workflow -- checks whether a GitHub Actions runner can
-# fetch published Google Sheets CSV exports at scale (500 tickers/tab), same
-# as a real background scan would. Safe to delete once answered.
+# Throwaway diagnostic workflow -- validates all 9 published broad-coverage
+# batches before the daily scan starts relying on them. Safe to delete once
+# answered.
 on:
   workflow_dispatch: {}
 
@@ -12,30 +12,22 @@ jobs:
     strategy:
       matrix:
         batch:
-          - name: "broad_batch_1 (500 tickers)"
-            url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=558065716&single=true&output=csv"
-          - name: "broad_batch_2 (500 tickers)"
-            url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=841106654&single=true&output=csv"
+          - { name: "03", gid: "603860312" }
+          - { name: "04", gid: "96419859" }
+          - { name: "05", gid: "1007866779" }
+          - { name: "06", gid: "1968956699" }
+          - { name: "07", gid: "1268014568" }
+          - { name: "08", gid: "374715935" }
+          - { name: "09", gid: "1755993190" }
     steps:
-      - name: Fetch and analyze ${{ matrix.batch.name }}
+      - name: Fetch and analyze batch ${{ matrix.batch.name }}
         run: |
-          echo "=== ${{ matrix.batch.name }} ==="
-          START=$(date +%s.%N)
-          HTTP_STATUS=$(curl -sS -L -o response.csv -w "%{http_code}" "${{ matrix.batch.url }}")
-          END=$(date +%s.%N)
-          ELAPSED=$(echo "$END - $START" | bc)
+          URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=${{ matrix.batch.gid }}&single=true&output=csv"
+          echo "=== Batch ${{ matrix.batch.name }} ==="
+          HTTP_STATUS=$(curl -sS -L -o response.csv -w "%{http_code}" "$URL")
           echo "HTTP status: $HTTP_STATUS"
-          echo "Elapsed: ${ELAPSED}s"
           echo "Row count (incl. header): $(wc -l < response.csv)"
-          echo "File size: $(wc -c < response.csv) bytes"
-          echo ""
-          echo "--- First 5 data rows ---"
-          head -6 response.csv
-          echo ""
-          echo "--- Error/empty cell check ---"
+          echo "--- First 3 data rows ---"
+          head -4 response.csv
           NA_COUNT=$(grep -o '#N/A' response.csv | wc -l || true)
-          LOADING_COUNT=$(grep -o 'Loading' response.csv | wc -l || true)
-          EMPTY_FIELD_COUNT=$(awk -F'\t' '{for(i=1;i<=NF;i++) if($i=="") c++} END{print c+0}' response.csv)
           echo "#N/A occurrences: $NA_COUNT"
-          echo "'Loading' occurrences: $LOADING_COUNT"
-          echo "Empty field count: $EMPTY_FIELD_COUNT"

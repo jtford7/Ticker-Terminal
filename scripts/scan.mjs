@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SP500_COMPANIES } from '../src/data/sp500.js';
+import { BROAD_SHEETS } from '../src/data/broadSheets.js';
 import { getQuote, getProfile, getMetrics } from '../src/lib/finnhub.js';
 import { getCandles } from '../src/lib/candles.js';
 import { getMacroSnapshot } from '../src/lib/fred.js';
@@ -47,6 +48,108 @@ function parseArgs() {
 function writeJson(filename, data) {
   mkdirSync(DATA_DIR, { recursive: true });
   writeFileSync(join(DATA_DIR, filename), JSON.stringify(data, null, 2));
+}
+
+// Minimal RFC4180 CSV parser -- company names can contain commas ("Company,
+// Inc."), so a naive split(',') would misalign columns.
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += c;
+      }
+    } else if (c === '"') {
+      inQuotes = true;
+    } else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += c;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows.filter((r) => r.length > 1 && r[0].trim() !== '');
+}
+
+// Fetches every published broad-coverage Sheets tab (see
+// src/data/broadSheets.js) and returns price-only result entries shaped
+// like scanFull()'s Finnhub-sourced ones (quality/value/momentum/grade all
+// null, since that needs fundamentals this data doesn't provide). Failures
+// on one tab don't block the others -- this is supplementary data, never
+// the primary S&P 500 scan.
+async function fetchBroadSheetResults() {
+  const entries = {};
+  for (const sheet of BROAD_SHEETS) {
+    try {
+      const res = await fetch(sheet.url);
+      if (!res.ok) {
+        console.warn(`[broad] ${sheet.name} failed: HTTP ${res.status}`);
+        continue;
+      }
+      const text = await res.text();
+      const rows = parseCsv(text);
+      const [header, ...dataRows] = rows;
+      const idx = Object.fromEntries(header.map((h, i) => [h.trim(), i]));
+      let count = 0;
+      for (const row of dataRows) {
+        const ticker = row[idx.Ticker]?.trim().toUpperCase();
+        const price = Number(row[idx.Price]);
+        if (!ticker || !Number.isFinite(price)) continue;
+        // Number('') is 0, not NaN -- a blank cell must not silently become
+        // a real-looking $0 market cap, so check for blank explicitly.
+        const rawMcap = row[idx.MarketCap]?.trim();
+        const marketCapitalization = rawMcap ? Number(rawMcap) / 1e6 : null;
+        entries[ticker] = {
+          quote: {
+            c: price,
+            d: null,
+            dp: Number(row[idx.ChangePct]) || null,
+            h: Number(row[idx.High52]) || null,
+            l: Number(row[idx.Low52]) || null,
+          },
+          profile: {
+            name: row[idx.Name],
+            exchange: row[idx.Exchange],
+            marketCapitalization,
+          },
+          quality: { score: null, inputs: {} },
+          value: { score: null, inputs: {} },
+          momentum: { score: null, inputs: {} },
+          grade: { score: null, letter: null },
+          loading: false,
+          error: false,
+          scannedAt: Date.now(),
+          source: 'sheets',
+        };
+        count++;
+      }
+      console.log(`[broad] ${sheet.name}: ${count} tickers`);
+    } catch (err) {
+      console.warn(`[broad] ${sheet.name} failed: ${err.message}`);
+    }
+  }
+  return entries;
 }
 
 async function scanPriceOnly(apiKey) {
@@ -132,8 +235,22 @@ async function scanFull(apiKey, fredKey, baseUrl) {
     })
   );
 
+  console.log(`[daily-scan] S&P 500 done: ${Object.keys(results).length}/${SP500_COMPANIES.length} tickers`);
+
+  if (BROAD_SHEETS.length > 0) {
+    const broadResults = await fetchBroadSheetResults();
+    let added = 0;
+    for (const [ticker, entry] of Object.entries(broadResults)) {
+      if (!results[ticker]) {
+        results[ticker] = entry;
+        added++;
+      }
+    }
+    console.log(`[broad] merged ${added} additional tickers (${Object.keys(broadResults).length} fetched, rest already covered by S&P 500)`);
+  }
+
   writeJson('screener-cache.json', { generatedAt: new Date().toISOString(), results });
-  console.log(`[daily-scan] done: ${Object.keys(results).length}/${SP500_COMPANIES.length} tickers`);
+  console.log(`[daily-scan] total tickers written: ${Object.keys(results).length}`);
 }
 
 async function main() {

@@ -17,6 +17,7 @@ import { loadScreenerResults, saveScreenerResults } from '../lib/screenerResults
 import { getBackgroundScreenerCache, getBackgroundPriceCache, mergeBackgroundData } from '../lib/backgroundScan.js';
 import { fmtPrice, fmtPct, fmtMarketCapFromMillions, colorClassForSign, fmtDateTime } from '../lib/format.js';
 import { SP500_COMPANIES, SP500_SECTORS } from '../data/sp500.js';
+import { BROAD_TICKER_BATCHES, BROAD_TICKERS } from '../data/broadTickers.js';
 
 const PAGE_SIZE = 50;
 const STALE_MS = 24 * 60 * 60 * 1000; // scans older than this count as stale for incremental rescans
@@ -56,6 +57,7 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [sectorToAdd, setSectorToAdd] = useState(SP500_SECTORS[0]);
+  const [broadBatchToAdd, setBroadBatchToAdd] = useState(BROAD_TICKER_BATCHES[0]?.name);
   const [results, setResults] = useState(() => loadScreenerResults());
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -133,6 +135,16 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   function handleAddSector() {
     const tickers = SP500_COMPANIES.filter((c) => c.sector === sectorToAdd).map((c) => c.ticker);
     persistWatchlist(addManyToWatchlist(watchlist, tickers));
+  }
+
+  function handleAddBroadBatch() {
+    const batch = BROAD_TICKER_BATCHES.find((b) => b.name === broadBatchToAdd);
+    if (!batch) return;
+    persistWatchlist(addManyToWatchlist(watchlist, batch.tickers.map((t) => t.ticker)));
+  }
+
+  function handleAddAllBroad() {
+    persistWatchlist(addManyToWatchlist(watchlist, BROAD_TICKERS.map((t) => t.ticker)));
   }
 
   function handleBulkAdd(e) {
@@ -295,6 +307,25 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
         <span className="spacer" />
         <button type="button" onClick={handleClearWatchlist} disabled={watchlist.length === 0}>
           Clear Watchlist
+        </button>
+      </form>
+
+      <form className="portfolio-toolbar" onSubmit={(e) => e.preventDefault()} style={{ marginBottom: 8 }}>
+        <span className="muted" style={{ fontSize: 11 }}>
+          BROADER COVERAGE (price/market cap only, no grade — see footnote):
+        </span>
+        <select value={broadBatchToAdd} onChange={(e) => setBroadBatchToAdd(e.target.value)}>
+          {BROAD_TICKER_BATCHES.map((b) => (
+            <option key={b.name} value={b.name}>
+              {b.name} ({b.tickers.length})
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={handleAddBroadBatch}>
+          + Add Batch
+        </button>
+        <button type="button" onClick={handleAddAllBroad}>
+          + Add All Broad List ({BROAD_TICKERS.length})
         </button>
       </form>
 
@@ -466,7 +497,12 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
         24h ago (hover a Grade cell to see when it was last scanned). Use "Rescan All" to force a fresh pull on
         everything. Grades use the same Composite Score as the Terminal tab. "Add Sector" adds every S&amp;P 500
         constituent in that sector (S&amp;P 500 sectors top out well under 100 names, so this is the full set, not a
-        market-cap-ranked top 100).
+        market-cap-ranked top 100). "Broader Coverage" adds NASDAQ/NYSE names beyond the S&amp;P 500 (junk securities
+        like rights/warrants/units filtered out, sorted by market cap into named batches) — these come from a
+        published Google Sheet using live <code>GOOGLEFINANCE()</code> formulas, fetched by the same background scan
+        as everything else. They show real price/market-cap/52-week data but always read "n/a" for Grade/Quality/
+        Value/Momentum, since a Composite Score needs fundamentals (margins, growth, ROE) that this source doesn't
+        provide — only Finnhub-covered S&amp;P 500 names get a full grade.
       </p>
     </Panel>
   );
