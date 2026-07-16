@@ -28,3 +28,12 @@ export function addToWatchlist(tickers, ticker) {
 export function removeFromWatchlist(tickers, ticker) {
   return tickers.filter((t) => t !== ticker);
 }
+
+export function addManyToWatchlist(tickers, newTickers) {
+  const merged = [...tickers];
+  for (const raw of newTickers) {
+    const clean = raw.trim().toUpperCase();
+    if (clean && !merged.includes(clean)) merged.push(clean);
+  }
+  return merged;
+}

@@ -6,8 +6,17 @@ import { computeTechnicals } from '../lib/technicals.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from '../lib/scoring.js';
 import { recordSnapshot, computeMover } from '../lib/gradeHistory.js';
 import { GRADE_RANK, scoreColorClass, gradeColorClass } from '../lib/gradeDisplay.js';
-import { loadWatchlist, saveWatchlist, addToWatchlist, removeFromWatchlist } from '../lib/watchlist.js';
+import {
+  loadWatchlist,
+  saveWatchlist,
+  addToWatchlist,
+  addManyToWatchlist,
+  removeFromWatchlist,
+} from '../lib/watchlist.js';
 import { fmtPrice, fmtPct, fmtMarketCapFromMillions, colorClassForSign } from '../lib/format.js';
+import { SP500_COMPANIES, SP500_SECTORS } from '../data/sp500.js';
+
+const PAGE_SIZE = 50;
 
 function marketCapBand(mcapMillions) {
   if (mcapMillions == null) return null;
@@ -34,9 +43,16 @@ function TrendArrow({ direction }) {
   return <span className="na" title="only one scan on record">n/a</span>;
 }
 
+function sectorCount(sector) {
+  return SP500_COMPANIES.filter((c) => c.sector === sector).length;
+}
+
 export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicker }) {
   const [watchlist, setWatchlist] = useState(() => loadWatchlist());
   const [addInput, setAddInput] = useState('');
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [sectorToAdd, setSectorToAdd] = useState(SP500_SECTORS[0]);
   const [results, setResults] = useState({});
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -44,10 +60,12 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   const [minGradeFilter, setMinGradeFilter] = useState('any');
   const [sortKey, setSortKey] = useState('grade');
   const [sortDir, setSortDir] = useState(-1);
+  const [currentPage, setCurrentPage] = useState(0);
 
   function persistWatchlist(next) {
     setWatchlist(next);
     saveWatchlist(next);
+    setCurrentPage(0);
   }
 
   function handleAdd(e) {
@@ -65,6 +83,35 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       delete next[ticker];
       return next;
     });
+  }
+
+  function handleAddAllSp500() {
+    persistWatchlist(addManyToWatchlist(watchlist, SP500_COMPANIES.map((c) => c.ticker)));
+  }
+
+  function handleAddSector() {
+    const tickers = SP500_COMPANIES.filter((c) => c.sector === sectorToAdd).map((c) => c.ticker);
+    persistWatchlist(addManyToWatchlist(watchlist, tickers));
+  }
+
+  function handleBulkAdd(e) {
+    e.preventDefault();
+    const tickers = bulkText
+      .split(/[\s,]+/)
+      .map((t) => t.trim().toUpperCase())
+      .filter((t) => /^[A-Z0-9.]+$/.test(t));
+    if (tickers.length === 0) return;
+    persistWatchlist(addManyToWatchlist(watchlist, tickers));
+    setBulkText('');
+    setBulkOpen(false);
+  }
+
+  function handleClearWatchlist() {
+    if (watchlist.length === 0) return;
+    if (window.confirm(`Remove all ${watchlist.length} tickers from your watchlist?`)) {
+      persistWatchlist([]);
+      setResults({});
+    }
   }
 
   async function scanOne(ticker) {
@@ -127,9 +174,10 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       setSortKey(key);
       setSortDir(key === 'ticker' ? 1 : -1);
     }
+    setCurrentPage(0);
   }
 
-  const rows = watchlist
+  const filteredSortedRows = watchlist
     .map((ticker) => ({ ticker, r: results[ticker] || {} }))
     .filter(({ r }) => {
       if (marketCapFilter !== 'any') {
@@ -159,9 +207,13 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       return 0;
     });
 
+  const totalPages = Math.max(1, Math.ceil(filteredSortedRows.length / PAGE_SIZE));
+  const page = Math.min(currentPage, totalPages - 1);
+  const rows = filteredSortedRows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
   return (
     <Panel title="SCREENER" loading={false} areaClass="area-full">
-      <form className="portfolio-toolbar" onSubmit={handleAdd} style={{ marginBottom: 10 }}>
+      <form className="portfolio-toolbar" onSubmit={handleAdd} style={{ marginBottom: 8 }}>
         <input
           value={addInput}
           onChange={(e) => setAddInput(e.target.value.toUpperCase().replace(/[^A-Z0-9.]/g, ''))}
@@ -169,103 +221,173 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
           style={{ width: 130, textTransform: 'uppercase' }}
         />
         <button type="submit" disabled={!addInput}>
-          + Add to Watchlist
+          + Add
         </button>
+        <button type="button" onClick={() => setBulkOpen((v) => !v)}>
+          Bulk Paste
+        </button>
+        <button type="button" onClick={handleAddAllSp500}>
+          + Add All S&amp;P 500 ({SP500_COMPANIES.length})
+        </button>
+        <select value={sectorToAdd} onChange={(e) => setSectorToAdd(e.target.value)}>
+          {SP500_SECTORS.map((s) => (
+            <option key={s} value={s}>
+              {s} ({sectorCount(s)})
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={handleAddSector}>
+          + Add Sector
+        </button>
+        <span className="spacer" />
+        <button type="button" onClick={handleClearWatchlist} disabled={watchlist.length === 0}>
+          Clear Watchlist
+        </button>
+      </form>
+
+      {bulkOpen && (
+        <form className="add-form" onSubmit={handleBulkAdd} style={{ marginBottom: 10 }}>
+          <div className="add-form-field" style={{ gridColumn: '1 / -1' }}>
+            <label>Paste tickers (comma, space, or newline separated)</label>
+            <textarea
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              rows={4}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: 12, resize: 'vertical' }}
+              placeholder="AAPL MSFT GOOGL&#10;AMZN, NVDA"
+            />
+          </div>
+          <div className="add-form-actions">
+            <button type="button" onClick={() => setBulkOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="amber">
+              Add List
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="portfolio-toolbar" style={{ marginBottom: 10 }}>
         <button type="button" className="amber" onClick={scanAll} disabled={!apiKey || watchlist.length === 0 || scanning}>
           {scanning ? `Scanning ${progress.done}/${progress.total}...` : 'Scan Watchlist'}
         </button>
         <span className="spacer" />
-        <select value={marketCapFilter} onChange={(e) => setMarketCapFilter(e.target.value)}>
+        <select value={marketCapFilter} onChange={(e) => { setMarketCapFilter(e.target.value); setCurrentPage(0); }}>
           {Object.entries(MARKET_CAP_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>
           ))}
         </select>
-        <select value={minGradeFilter} onChange={(e) => setMinGradeFilter(e.target.value)}>
+        <select value={minGradeFilter} onChange={(e) => { setMinGradeFilter(e.target.value); setCurrentPage(0); }}>
           {Object.entries(GRADE_FILTER_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>
           ))}
         </select>
-      </form>
+      </div>
 
       {!apiKey && <p className="footnote">Set a Finnhub API key (gear icon) to scan your watchlist.</p>}
+      {watchlist.length > 20 && (
+        <p className="footnote">
+          {watchlist.length} tickers on your watchlist — at Finnhub's free-tier rate limit, a full scan takes roughly{' '}
+          {Math.ceil((watchlist.length * 3) / 55)} minute(s). Results fill in as each ticker finishes.
+        </p>
+      )}
 
       {watchlist.length === 0 ? (
         <div className="empty-state">No tickers in your watchlist yet. Add one above, then Scan Watchlist.</div>
       ) : (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th className="sortable" onClick={() => handleSort('ticker')}>
-                  Ticker {sortKey === 'ticker' ? (sortDir === 1 ? '▲' : '▼') : ''}
-                </th>
-                <th className="right">Price</th>
-                <th className="right">Chg %</th>
-                <th className="right sortable" onClick={() => handleSort('marketCap')}>
-                  Market Cap {sortKey === 'marketCap' ? (sortDir === 1 ? '▲' : '▼') : ''}
-                </th>
-                <th className="right sortable" onClick={() => handleSort('grade')}>
-                  Grade {sortKey === 'grade' ? (sortDir === 1 ? '▲' : '▼') : ''}
-                </th>
-                <th className="right">Trend</th>
-                <th className="right">Quality</th>
-                <th className="right">Value</th>
-                <th className="right">Momentum</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ ticker, r }) => {
-                const mover = computeMover(ticker);
-                return (
-                  <tr key={ticker} onClick={() => onOpenTicker?.(ticker)} style={{ cursor: 'pointer' }}>
-                    <td>{ticker}</td>
-                    <td className="right num">{r.loading ? <span className="cursor-blink">▮</span> : fmtPrice(r.quote?.c) ?? <span className="na">n/a</span>}</td>
-                    <td className={`right num ${colorClassForSign(r.quote?.dp)}`}>
-                      {r.loading ? '' : fmtPct(r.quote?.dp) ?? <span className="na">n/a</span>}
-                    </td>
-                    <td className="right num">{fmtMarketCapFromMillions(r.profile?.marketCapitalization) ?? <span className="na">n/a</span>}</td>
-                    <td className={`right ${gradeColorClass(r.grade?.letter)}`} style={{ fontWeight: 700 }}>
-                      {r.error ? <span className="na">err</span> : r.grade?.letter ?? <span className="na">n/a</span>}
-                    </td>
-                    <td className="right">
-                      <TrendArrow direction={mover.direction} />
-                    </td>
-                    <td className={`right num ${scoreColorClass(r.quality?.score)}`}>
-                      {r.quality?.score != null ? Math.round(r.quality.score) : <span className="na">n/a</span>}
-                    </td>
-                    <td className={`right num ${scoreColorClass(r.value?.score)}`}>
-                      {r.value?.score != null ? Math.round(r.value.score) : <span className="na">n/a</span>}
-                    </td>
-                    <td className={`right num ${scoreColorClass(r.momentum?.score)}`}>
-                      {r.momentum?.score != null ? Math.round(r.momentum.score) : <span className="na">n/a</span>}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemove(ticker);
-                        }}
-                      >
-                        Del
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th className="sortable" onClick={() => handleSort('ticker')}>
+                    Ticker {sortKey === 'ticker' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="right">Price</th>
+                  <th className="right">Chg %</th>
+                  <th className="right sortable" onClick={() => handleSort('marketCap')}>
+                    Market Cap {sortKey === 'marketCap' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="right sortable" onClick={() => handleSort('grade')}>
+                    Grade {sortKey === 'grade' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="right">Trend</th>
+                  <th className="right">Quality</th>
+                  <th className="right">Value</th>
+                  <th className="right">Momentum</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ ticker, r }) => {
+                  const mover = computeMover(ticker);
+                  return (
+                    <tr key={ticker} onClick={() => onOpenTicker?.(ticker)} style={{ cursor: 'pointer' }}>
+                      <td>{ticker}</td>
+                      <td className="right num">
+                        {r.loading ? <span className="cursor-blink">▮</span> : fmtPrice(r.quote?.c) ?? <span className="na">n/a</span>}
+                      </td>
+                      <td className={`right num ${colorClassForSign(r.quote?.dp)}`}>
+                        {r.loading ? '' : fmtPct(r.quote?.dp) ?? <span className="na">n/a</span>}
+                      </td>
+                      <td className="right num">{fmtMarketCapFromMillions(r.profile?.marketCapitalization) ?? <span className="na">n/a</span>}</td>
+                      <td className={`right ${gradeColorClass(r.grade?.letter)}`} style={{ fontWeight: 700 }}>
+                        {r.error ? <span className="na">err</span> : r.grade?.letter ?? <span className="na">n/a</span>}
+                      </td>
+                      <td className="right">
+                        <TrendArrow direction={mover.direction} />
+                      </td>
+                      <td className={`right num ${scoreColorClass(r.quality?.score)}`}>
+                        {r.quality?.score != null ? Math.round(r.quality.score) : <span className="na">n/a</span>}
+                      </td>
+                      <td className={`right num ${scoreColorClass(r.value?.score)}`}>
+                        {r.value?.score != null ? Math.round(r.value.score) : <span className="na">n/a</span>}
+                      </td>
+                      <td className={`right num ${scoreColorClass(r.momentum?.score)}`}>
+                        {r.momentum?.score != null ? Math.round(r.momentum.score) : <span className="na">n/a</span>}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemove(ticker);
+                          }}
+                        >
+                          Del
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="portfolio-toolbar" style={{ marginTop: 10 }}>
+            <button type="button" onClick={() => setCurrentPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
+              ← Prev
+            </button>
+            <span className="muted">
+              Page {page + 1} of {totalPages} · {filteredSortedRows.length} of {watchlist.length} tickers
+            </span>
+            <button type="button" onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>
+              Next →
+            </button>
+          </div>
+        </>
       )}
       <p className="footnote">
         Click a row to open it in the Terminal tab. Scans are rate-limited to stay under Finnhub's free-tier cap, so a
-        large watchlist may take a while. Grades use the same Composite Score as the Terminal tab.
+        large watchlist may take a while. Grades use the same Composite Score as the Terminal tab. "Add Sector" adds
+        every S&amp;P 500 constituent in that sector (S&amp;P 500 sectors top out well under 100 names, so this is the
+        full set, not a market-cap-ranked top 100).
       </p>
     </Panel>
   );

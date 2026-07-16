@@ -91,10 +91,21 @@ standing free tier, just a short trial for new accounts.
   "Scan Watchlist" to fetch quote/fundamentals/valuation/technicals for every ticker in it and
   rank them by the same Composite Score used in the Terminal tab. Filter by market-cap band or
   minimum grade, sort by clicking a column header, click a row to open it in the Terminal tab.
-- Realistically scoped to a curated watchlist (tens of tickers), not the whole market — Finnhub's
-  free tier caps out at 60 calls/minute and there's no meaningful free full-market screener
-  endpoint, so every real network call funnels through `src/lib/rateLimiter.js` (55 calls/min
-  headroom) to keep a scan from tripping the rate limit.
+  Results paginate at 50/page once the watchlist gets large.
+- Build the watchlist by adding one ticker at a time, pasting a list (comma/space/newline
+  separated), adding all of the S&P 500 (`src/data/sp500.js`, 503 constituents with GICS sector,
+  sourced from a maintained public dataset — a point-in-time snapshot, not a live feed), or adding
+  every S&P 500 name in one of 11 sectors at once.
+- There's no free, reliable "Fortune 1000" data source (it's a paywalled/licensed list), so that's
+  not included. "Top N by sector" is scoped to S&P 500 constituents in that sector rather than a
+  true market-cap-ranked top 100 across the whole market — S&P 500 sectors top out at ~81 names
+  (Industrials), so within that universe "top 100" is just "all of them."
+- Every real network call funnels through one of two shared rate limiters
+  (`src/lib/rateLimiter.js`): 55/min for Finnhub (headroom under its 60/min free-tier cap) and a
+  conservative 30/min for the Yahoo candle proxy (unofficial endpoint, no published limit). A full
+  503-ticker S&P 500 scan takes on the order of 25-30 minutes as a result — the UI shows an
+  estimate and fills in results as each ticker finishes rather than blocking until the whole scan
+  completes.
 - **Trends**: shows each watchlist ticker's current grade vs. its previous one, with the score
   delta and an ▲/▼ direction. Grade history is recorded client-side (`tt_grade_history_v1`) once
   per ticker per day, every time you scan the Screener — there's no server-side scheduler, so a

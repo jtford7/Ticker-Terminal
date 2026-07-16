@@ -1,5 +1,5 @@
 import { cache } from './cache.js';
-import { throttle } from './rateLimiter.js';
+import { throttleFinnhub } from './rateLimiter.js';
 
 const BASE = 'https://finnhub.io/api/v1';
 
@@ -16,7 +16,7 @@ async function cachedGet(cacheKey, url, { bypassCache = false } = {}) {
   // Every real network call (cache misses, and bypassCache polls) is
   // throttled here so a Screener scan across many tickers can't blow
   // through Finnhub's free-tier 60/min cap.
-  await throttle();
+  await throttleFinnhub();
 
   const res = await fetch(url);
   if (!res.ok) {

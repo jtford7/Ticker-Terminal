@@ -18,8 +18,13 @@ app.get('/api/candles', async (req, res) => {
   }
 
   try {
+    // Yahoo's chart endpoint wants share classes as e.g. "BRK-B", while
+    // Finnhub (and this app's own symbol input) use "BRK.B" -- convert only
+    // for the Yahoo request; the JSON response still echoes back `symbol`
+    // as originally requested so client-side cache keys stay consistent.
+    const yahooSymbol = symbol.replace(/\./g, '-');
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
-      symbol
+      yahooSymbol
     )}?range=${range}&interval=1d`;
 
     const upstream = await fetch(url, {

@@ -1,27 +1,36 @@
-// Finnhub's free tier caps out at 60 calls/minute. A single ticker load only
-// uses ~5 calls, but scanning a watchlist in the Screener can easily exceed
-// that in a burst, so every real network call funnels through here first
-// (wired into finnhub.js's cachedGet) rather than throttling call sites
-// individually.
-const MAX_CALLS_PER_WINDOW = 55; // headroom under the 60/min cap
-const WINDOW_MS = 60_000;
-
-const callTimestamps = [];
+// Both Finnhub and the Yahoo candle proxy have real (if unofficial, in
+// Yahoo's case) rate limits. A single ticker load only uses a handful of
+// calls, but scanning a Screener watchlist can easily burst past either
+// limit, so every real network call funnels through one of these two
+// shared throttles first (wired into finnhub.js and candles.js) rather
+// than pacing at each call site individually.
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function throttle() {
-  while (true) {
-    const now = Date.now();
-    while (callTimestamps.length && now - callTimestamps[0] > WINDOW_MS) {
-      callTimestamps.shift();
+export function createRateLimiter(maxCallsPerWindow, windowMs) {
+  const callTimestamps = [];
+
+  return async function throttle() {
+    while (true) {
+      const now = Date.now();
+      while (callTimestamps.length && now - callTimestamps[0] > windowMs) {
+        callTimestamps.shift();
+      }
+      if (callTimestamps.length < maxCallsPerWindow) {
+        callTimestamps.push(now);
+        return;
+      }
+      await sleep(windowMs - (now - callTimestamps[0]) + 50);
     }
-    if (callTimestamps.length < MAX_CALLS_PER_WINDOW) {
-      callTimestamps.push(now);
-      return;
-    }
-    await sleep(WINDOW_MS - (now - callTimestamps[0]) + 50);
-  }
+  };
 }
+
+// Finnhub free tier: 60 calls/minute. Leave a little headroom.
+export const throttleFinnhub = createRateLimiter(55, 60_000);
+
+// Yahoo's chart endpoint is unofficial/undocumented -- no published limit,
+// so this is a deliberately conservative guess to avoid our server's IP
+// getting rate-limited or blocked during a large Screener scan.
+export const throttleYahoo = createRateLimiter(30, 60_000);
