@@ -1,0 +1,23 @@
+name: Test Google Sheets fetch
+
+# Throwaway diagnostic workflow -- checks whether a GitHub Actions runner can
+# fetch a published Google Sheets CSV export (same request a real background
+# scan would make), since Google may treat automated/non-browser requests
+# differently than a real browser session. Safe to delete once answered.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  test-fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch published Sheet CSV
+        run: |
+          URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=0&single=true&output=csv"
+          echo "Fetching: $URL"
+          echo "---"
+          HTTP_STATUS=$(curl -sS -o response.csv -w "%{http_code}" "$URL")
+          echo "HTTP status: $HTTP_STATUS"
+          echo "---"
+          echo "Response body:"
+          cat response.csv
