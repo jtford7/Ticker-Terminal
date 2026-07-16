@@ -56,6 +56,53 @@ app.get('/api/candles', async (req, res) => {
   }
 });
 
+// FRED (Federal Reserve Economic Data) doesn't send CORS headers, so this
+// proxies it server-side the same way /api/candles proxies Yahoo. The FRED
+// key is supplied per-request by the client (stored in the browser's
+// localStorage) and never persisted server-side -- only relayed.
+//
+// Fixed, hardcoded series list (not client-controlled) to keep this proxy
+// from becoming an open relay to arbitrary FRED series.
+const MACRO_SERIES = {
+  fedFunds: 'FEDFUNDS', // effective federal funds rate, %
+  cpi: 'CPIAUCSL', // CPI index (not seasonally adjusted rate) -- YoY computed client-side
+  unemployment: 'UNRATE', // unemployment rate, %
+  yieldCurve: 'T10Y2Y', // 10Y-2Y treasury yield spread, pp
+};
+const FRED_KEY_RE = /^[A-Za-z0-9]{10,64}$/;
+
+app.get('/api/macro', async (req, res) => {
+  const apiKey = String(req.query.apiKey || '');
+  if (!FRED_KEY_RE.test(apiKey)) {
+    return res.status(400).json({ error: 'invalid_api_key' });
+  }
+
+  const entries = Object.entries(MACRO_SERIES);
+  const results = await Promise.all(
+    entries.map(async ([label, seriesId]) => {
+      try {
+        const url = `https://api.stlouisfed.org/fred/series/observations?series_id=${seriesId}&api_key=${encodeURIComponent(
+          apiKey
+        )}&file_type=json&sort_order=desc&limit=14`;
+        const upstream = await fetch(url);
+        if (!upstream.ok) {
+          return [label, { error: 'upstream_error', status: upstream.status }];
+        }
+        const json = await upstream.json();
+        const observations = (json.observations || [])
+          .map((o) => ({ date: o.date, value: o.value === '.' ? null : Number(o.value) }))
+          .filter((o) => o.value != null);
+        return [label, { observations }];
+      } catch (err) {
+        return [label, { error: 'proxy_failure', message: String(err?.message || err) }];
+      }
+    })
+  );
+
+  res.set('Cache-Control', 'no-store');
+  res.json({ series: Object.fromEntries(results) });
+});
+
 // Static hosting for the built client (production).
 const distDir = path.join(__dirname, '..', 'dist');
 app.use(express.static(distDir));

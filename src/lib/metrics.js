@@ -52,6 +52,13 @@ export function seriesAverageExcludingLatest(metricsResponse, candidateKeys) {
   return null;
 }
 
+// PEG is only meaningful for a profitable company with positive earnings
+// growth -- a negative growth rate produces a large-magnitude, misleading
+// ratio rather than a real "cheap/expensive" signal, so it's null otherwise.
+export function computePeg(pe, epsGrowth) {
+  return pe > 0 && epsGrowth > 0 ? pe / epsGrowth : null;
+}
+
 export function vsAvgFlag(current, avg, tolerancePct = 10) {
   if (current == null || avg == null || avg === 0) return null;
   const diffPct = ((current - avg) / Math.abs(avg)) * 100;

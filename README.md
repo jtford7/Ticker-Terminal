@@ -8,9 +8,12 @@ Portfolio panel.
 
 - Vite + React (hand-rolled CSS, no UI framework)
 - Small Express server: serves the built client and proxies Yahoo Finance candle data
-  (`/api/candles`), since Finnhub's free tier doesn't provide OHLC.
+  (`/api/candles`) and FRED macro data (`/api/macro`), since neither sends CORS headers a
+  browser can use directly.
 - Finnhub free tier for quotes, fundamentals, valuation metrics, earnings calendar, and news —
   called directly from the browser with a key you provide (stored in `localStorage` only).
+- FRED (Federal Reserve Economic Data) free tier, optional, for the macro sub-score — also
+  stored client-side and only relayed (never persisted) by the `/api/macro` proxy.
 
 ## Local development
 
@@ -64,6 +67,23 @@ standing free tier, just a short trial for new accounts.
 - Technicals (MAs, returns, RS vs SPY, ATR%, distance from 52W high, trend verdict) are computed
   client-side from the Yahoo candle proxy. The trend verdict is informational only — the app never
   renders buy/sell instructions.
+
+## Composite Score
+
+- Below the header, a full-width panel blends four heuristic sub-scores (0-100) into a single
+  weighted letter grade (A+ to F): **Quality** (revenue growth, margins, ROE, debt/equity),
+  **Value** (P/E and P/S vs their own 5Y average, PEG, P/FCF), **Momentum** (trend verdict, RS vs
+  SPY, position vs 50D/200D MAs), and **Macro** (Fed funds rate trend, CPI vs the ~2% target,
+  unemployment trend, 10Y-2Y yield curve — market-wide, not stock-specific, and only shown if a
+  FRED key is set).
+- Every score is a documented linear formula, shown on hover (see `src/lib/scoring.js` and
+  `src/lib/macroScore.js`) — these are judgment-call heuristics built from data already in the
+  app, not a validated quantitative model. Missing inputs (e.g. a company with no 5Y valuation
+  history, or no FRED key) are excluded and the remaining ones re-weighted rather than failing.
+- A negative P/E, P/FCF, EV/EBITDA, or EPS growth rate makes the corresponding figure "NM" (not
+  meaningful) rather than a misleading ratio — same principle applied in the Valuation panel.
+- Informational only, same as the Technicals trend verdict — it never renders buy/sell
+  instructions.
 
 ## Portfolio
 

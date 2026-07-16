@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Header from './components/Header.jsx';
 import ApiKeyModal from './components/ApiKeyModal.jsx';
 import SnapshotPanel from './components/SnapshotPanel.jsx';
@@ -7,10 +7,15 @@ import ValuationPanel from './components/ValuationPanel.jsx';
 import TechnicalsPanel from './components/TechnicalsPanel.jsx';
 import CatalystsPanel from './components/CatalystsPanel.jsx';
 import PortfolioPanel from './components/PortfolioPanel.jsx';
+import ScorePanel from './components/ScorePanel.jsx';
 import { getApiKey, setApiKey as persistApiKey } from './lib/apiKey.js';
+import { getFredKey, setFredKey as persistFredKey } from './lib/fredKey.js';
 import { getQuote, getProfile, getMetrics, getEarningsCalendar, getCompanyNews } from './lib/finnhub.js';
 import { getCandles } from './lib/candles.js';
 import { computeTechnicals } from './lib/technicals.js';
+import { getMacroSnapshot } from './lib/fred.js';
+import { computeMacroScore } from './lib/macroScore.js';
+import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 
 const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'earnings', 'news'];
 
@@ -20,6 +25,7 @@ function emptyState(value) {
 
 export default function App() {
   const [apiKey, setApiKeyState] = useState(() => getApiKey());
+  const [fredKey, setFredKeyState] = useState(() => getFredKey());
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
 
   const [inputValue, setInputValue] = useState('');
@@ -30,6 +36,38 @@ export default function App() {
   const [loading, setLoading] = useState(emptyState(false));
   const [errors, setErrors] = useState(emptyState(false));
   const [latestVolume, setLatestVolume] = useState(null);
+
+  // Macro data is market-wide, not ticker-specific, so it's fetched once
+  // (whenever the FRED key is set/changed) rather than on every ticker load.
+  const [macroData, setMacroData] = useState(null);
+  const [macroLoading, setMacroLoading] = useState(false);
+  const [macroError, setMacroError] = useState(false);
+
+  useEffect(() => {
+    if (!fredKey) {
+      setMacroData(null);
+      setMacroError(false);
+      return;
+    }
+    let cancelled = false;
+    setMacroLoading(true);
+    getMacroSnapshot(fredKey)
+      .then((d) => {
+        if (!cancelled) {
+          setMacroData(d);
+          setMacroError(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setMacroError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setMacroLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fredKey]);
 
   function patchData(key, value) {
     setData((prev) => ({ ...prev, [key]: value }));
@@ -105,11 +143,24 @@ export default function App() {
     setDataAge(new Date());
   }
 
-  function handleSaveApiKey(key) {
+  function handleSaveApiKey(key, newFredKey) {
     persistApiKey(key);
     setApiKeyState(key);
+    persistFredKey(newFredKey);
+    setFredKeyState(newFredKey);
     setSettingsOpen(false);
   }
+
+  const qualityScore = computeQualityScore(data.metrics);
+  const valueScore = computeValueScore(data.metrics);
+  const momentumScore = computeMomentumScore(data.technicals);
+  const macroScore = computeMacroScore(macroData);
+  const overallGrade = computeOverallGrade({
+    quality: qualityScore.score,
+    value: valueScore.score,
+    momentum: momentumScore.score,
+    macro: fredKey ? macroScore.score : null,
+  });
 
   return (
     <div className="app">
@@ -125,6 +176,18 @@ export default function App() {
         apiKeySet={Boolean(apiKey)}
         onOpenSettings={() => setSettingsOpen(true)}
       />
+
+      {loadedSymbol && (
+        <ScorePanel
+          quality={qualityScore}
+          value={valueScore}
+          momentum={momentumScore}
+          macro={macroScore}
+          grade={overallGrade}
+          loading={loading.metrics || loading.technicals || macroLoading}
+          fredKeySet={Boolean(fredKey) && !macroError}
+        />
+      )}
 
       <div className={`terminal-grid ${loadedSymbol ? '' : 'no-symbol'}`}>
         {loadedSymbol ? (
@@ -158,6 +221,7 @@ export default function App() {
       {settingsOpen && (
         <ApiKeyModal
           initialKey={apiKey}
+          initialFredKey={fredKey}
           onSave={handleSaveApiKey}
           onClose={() => setSettingsOpen(false)}
         />

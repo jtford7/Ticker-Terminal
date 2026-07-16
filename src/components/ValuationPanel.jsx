@@ -1,6 +1,6 @@
 import Panel from './Panel.jsx';
 import KVRow from './KVRow.jsx';
-import { pick, KEYS, metricRoot, seriesAverageExcludingLatest, vsAvgFlag } from '../lib/metrics.js';
+import { pick, KEYS, metricRoot, seriesAverageExcludingLatest, vsAvgFlag, computePeg } from '../lib/metrics.js';
 import { fmtRatio } from '../lib/format.js';
 
 function FlagBadge({ flag }) {
@@ -21,10 +21,7 @@ export default function ValuationPanel({ metrics, loading, error }) {
   const pfcf = pick(m, KEYS.pfcf);
   const evEbitda = pick(m, KEYS.evEbitda);
   const epsGrowth = pick(m, KEYS.epsGrowth);
-  // PEG is only meaningful for a profitable company with positive earnings
-  // growth -- a negative growth rate produces a large-magnitude, misleading
-  // ratio rather than a "cheap/expensive" signal, so treat it as n/a.
-  const peg = pe > 0 && epsGrowth > 0 ? pe / epsGrowth : null;
+  const peg = computePeg(pe, epsGrowth);
 
   const peAvg = seriesAverageExcludingLatest(metrics, ['pe', 'peTTM', 'peInclExtraTTM']);
   const psAvg = seriesAverageExcludingLatest(metrics, ['ps', 'psTTM']);
