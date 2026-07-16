@@ -108,6 +108,50 @@ app.get('/api/macro', async (req, res) => {
   res.json({ series: Object.fromEntries(results) });
 });
 
+// Background scan results (see scripts/scan.mjs + .github/workflows) are
+// published by GitHub Actions to a dedicated `cache-data` branch, kept
+// separate from the app's deploy branch so those commits never trigger a
+// Render redeploy. This server just fetches the latest committed JSON live
+// on each request (short in-memory cache to avoid hammering GitHub), so
+// updates show up without any deploy at all.
+const GITHUB_OWNER = process.env.GITHUB_DATA_OWNER || 'jtford7';
+const GITHUB_REPO_NAME = process.env.GITHUB_DATA_REPO || 'Stock-Terminal';
+const GITHUB_DATA_BRANCH = process.env.GITHUB_DATA_BRANCH || 'cache-data';
+const BACKGROUND_CACHE_TTL_MS = 60_000;
+const backgroundCache = new Map(); // filename -> { value, storedAt }
+
+async function fetchBackgroundData(filename) {
+  const cached = backgroundCache.get(filename);
+  if (cached && Date.now() - cached.storedAt < BACKGROUND_CACHE_TTL_MS) {
+    return cached.value;
+  }
+
+  const url = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO_NAME}/${GITHUB_DATA_BRANCH}/${filename}`;
+  const upstream = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } });
+  if (!upstream.ok) {
+    throw new Error(`upstream_${upstream.status}`);
+  }
+  const json = await upstream.json();
+  backgroundCache.set(filename, { value: json, storedAt: Date.now() });
+  return json;
+}
+
+app.get('/api/screener-cache', async (req, res) => {
+  try {
+    res.json(await fetchBackgroundData('screener-cache.json'));
+  } catch (err) {
+    res.status(502).json({ error: 'proxy_failure', message: String(err?.message || err) });
+  }
+});
+
+app.get('/api/price-cache', async (req, res) => {
+  try {
+    res.json(await fetchBackgroundData('price-cache.json'));
+  } catch (err) {
+    res.status(502).json({ error: 'proxy_failure', message: String(err?.message || err) });
+  }
+});
+
 // Static hosting for the built client (production).
 const distDir = path.join(__dirname, '..', 'dist');
 app.use(express.static(distDir));

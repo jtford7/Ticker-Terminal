@@ -14,6 +14,7 @@ import {
   removeFromWatchlist,
 } from '../lib/watchlist.js';
 import { loadScreenerResults, saveScreenerResults } from '../lib/screenerResults.js';
+import { getBackgroundScreenerCache, getBackgroundPriceCache, mergeBackgroundData } from '../lib/backgroundScan.js';
 import { fmtPrice, fmtPct, fmtMarketCapFromMillions, colorClassForSign, fmtDateTime } from '../lib/format.js';
 import { SP500_COMPANIES, SP500_SECTORS } from '../data/sp500.js';
 
@@ -70,6 +71,37 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   useEffect(() => {
     saveScreenerResults(results);
   }, [results]);
+
+  // Pulls in whatever GitHub Actions has scanned in the background (see
+  // .github/workflows/) once on mount -- a newer background result adopts
+  // over a stale/missing local one, never the other way around, so this is
+  // safe even if you've already got fresher data from a manual scan.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [screenerCache, priceCache] = await Promise.allSettled([
+        getBackgroundScreenerCache(),
+        getBackgroundPriceCache(),
+      ]);
+      if (cancelled) return;
+      setResults((prev) =>
+        mergeBackgroundData(
+          prev,
+          screenerCache.status === 'fulfilled' ? screenerCache.value : null,
+          priceCache.status === 'fulfilled' ? priceCache.value : null
+        )
+      );
+      if (screenerCache.status === 'fulfilled') {
+        for (const [ticker, r] of Object.entries(screenerCache.value.results || {})) {
+          if (r.grade?.letter) recordSnapshot(ticker, { score: r.grade.score, letter: r.grade.letter });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function persistWatchlist(next) {
     setWatchlist(next);
@@ -152,9 +184,10 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
 
       recordSnapshot(ticker, { score: grade.score, letter: grade.letter });
 
+      const now = Date.now();
       setResults((prev) => ({
         ...prev,
-        [ticker]: { quote, profile, quality, value, momentum, grade, loading: false, error: false, scannedAt: Date.now() },
+        [ticker]: { quote, profile, quality, value, momentum, grade, loading: false, error: false, scannedAt: now, priceUpdatedAt: now },
       }));
     } catch {
       setResults((prev) => ({ ...prev, [ticker]: { ...(prev[ticker] || {}), loading: false, error: true } }));

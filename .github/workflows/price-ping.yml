@@ -1,0 +1,53 @@
+name: Screener price ping
+
+# Runs every 30 minutes during US trading hours, fetching just a fresh quote
+# per S&P 500 ticker (cheap -- 1 Finnhub call each, vs. the ~3+ calls a full
+# scan needs). Fundamentals/valuation/technicals don't move intraday, so
+# only price is worth refreshing this often; the full Composite Score is
+# recomputed once a day by daily-scan.yml. Published to the `cache-data`
+# branch, same as the daily scan, so this never triggers a Render redeploy.
+on:
+  schedule:
+    - cron: '*/30 13-21 * * 1-5' # ~9am-5pm ET (covers both DST offsets), weekdays
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code branch
+        uses: actions/checkout@v4
+        with:
+          path: code
+
+      - name: Checkout cache-data branch
+        uses: actions/checkout@v4
+        with:
+          ref: cache-data
+          path: cache
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        working-directory: code
+        run: npm ci
+
+      - name: Run price-only scan
+        working-directory: code
+        env:
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: node scripts/scan.mjs --mode=price-only
+
+      - name: Publish to cache-data branch
+        run: |
+          cp code/data/price-cache.json cache/price-cache.json
+          cd cache
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add price-cache.json
+          git diff --staged --quiet || git commit -m "Price ping: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push

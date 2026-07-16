@@ -112,12 +112,50 @@ standing free tier, just a short trial for new accounts.
   cell to see when it was last scanned); "Rescan All" forces a full refresh regardless of age.
 - **Trends**: shows each watchlist ticker's current grade vs. its previous one, with the score
   delta and an ▲/▼ direction. Grade history is recorded client-side (`tt_grade_history_v1`) once
-  per ticker per day, every time you scan the Screener — there's no server-side scheduler, so a
-  ticker only accumulates history on days you actually run a scan.
+  per ticker per day — either from a manual Screener scan, or from the background scan below.
 - "Real-time": the Terminal tab auto-refreshes the loaded ticker's quote every 45 seconds
   (bypassing the normal 5-minute cache) so the price updates without a manual reload. This makes
   the *display* live — the underlying Finnhub free-tier quote data is itself delayed (~15 minutes
   is standard for free U.S. equity data); true tick-by-tick real-time would need a paid feed.
+
+## Background scan (GitHub Actions)
+
+Two scheduled workflows keep the S&P 500 scanned even when nobody has the app open:
+
+- **`.github/workflows/daily-scan.yml`** — once a day (~8am ET, weekdays), computes the full
+  Composite Score for every S&P 500 constituent via `scripts/scan.mjs --mode=full`.
+- **`.github/workflows/price-ping.yml`** — every 30 minutes during trading hours, refreshes just a
+  quote per ticker via `--mode=price-only` (cheap — fundamentals/technicals don't move intraday,
+  so only price is worth this frequency).
+
+Both publish their output (`data/screener-cache.json` / `data/price-cache.json`) to a dedicated
+**`cache-data`** branch — deliberately *not* the app's deploy branch, so these commits never
+trigger a Render redeploy. The running server's `/api/screener-cache` and `/api/price-cache`
+routes fetch that branch's latest content live on each request (with a short in-memory cache), and
+the Screener tab merges it in automatically on load — a background result only overrides local
+data if it's actually newer, so this is safe alongside manual scans.
+
+**One-time setup** (nothing here happens automatically — you have to do this once):
+
+1. Repo → Settings → Secrets and variables → Actions:
+   - **Secret** `FINNHUB_API_KEY` — same key you use in the app itself, no need for a separate one.
+   - **Secret** `FRED_API_KEY` (optional) — only needed if you want the Macro sub-score included in
+     the background-computed grades.
+   - **Variable** `DEPLOYED_URL` — your Render URL (e.g. `https://ticker-terminal.onrender.com`),
+     used by the daily scan to reach `/api/candles` and `/api/macro` for technicals/macro data.
+2. The repo needs to be **public** for this to run on GitHub's free tier without cost — Actions
+   minutes are unlimited for public repos but capped at 2,000/month for private ones, and the
+   30-minute price ping alone would blow past that cap on a private repo. Settings → scroll to
+   "Danger Zone" → Change visibility. (No secrets or personal data live in the repo either way —
+   API keys are GitHub Actions secrets, not committed files, and your portfolio/watchlist never
+   leave your browser's `localStorage`.)
+3. That's it — the workflows pick up the schedule automatically. Use the "Run workflow" button
+   under the Actions tab to trigger either one manually the first time, rather than waiting for the
+   schedule.
+
+Known limitation: `raw.githubusercontent.com` has its own CDN caching layer independent of this
+app's — a push can take a few minutes to actually show up even though the commit itself succeeds
+immediately. Not a bug, just propagation lag; irrelevant at daily/30-min cadence.
 
 ## Portfolio
 

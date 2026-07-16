@@ -1,7 +1,11 @@
 import { cache } from './cache.js';
 import { throttleYahoo } from './rateLimiter.js';
 
-export async function getCandles(symbol, range = '1y') {
+// baseUrl defaults to '' (relative -- resolved against the page origin in a
+// browser). scripts/scan.mjs runs outside a browser, with no origin to
+// resolve against, so it passes the deployed app's absolute URL instead --
+// reusing this same proxy rather than duplicating the Yahoo-fetch logic.
+export async function getCandles(symbol, range = '1y', baseUrl = '') {
   const key = `${symbol}:candles:${range}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
@@ -9,7 +13,7 @@ export async function getCandles(symbol, range = '1y') {
   await throttleYahoo();
 
   const res = await fetch(
-    `/api/candles?symbol=${encodeURIComponent(symbol)}&range=${encodeURIComponent(range)}`
+    `${baseUrl}/api/candles?symbol=${encodeURIComponent(symbol)}&range=${encodeURIComponent(range)}`
   );
   if (!res.ok) {
     throw new Error(`candles_http_${res.status}`);
