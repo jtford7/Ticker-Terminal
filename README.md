@@ -94,12 +94,28 @@ standing free tier, just a short trial for new accounts.
   Results paginate at 50/page once the watchlist gets large.
 - Build the watchlist by adding one ticker at a time, pasting a list (comma/space/newline
   separated), adding all of the S&P 500 (`src/data/sp500.js`, 503 constituents with GICS sector,
-  sourced from a maintained public dataset — a point-in-time snapshot, not a live feed), or adding
-  every S&P 500 name in one of 11 sectors at once.
+  sourced from a maintained public dataset — a point-in-time snapshot, not a live feed), adding all
+  of the broader-coverage list, or loading any list from the **Lists** tab (see below). "Save as
+  List" saves the current watchlist as a new custom list, reusable later.
 - There's no free, reliable "Fortune 1000" data source (it's a paywalled/licensed list), so that's
   not included. "Top N by sector" is scoped to S&P 500 constituents in that sector rather than a
   true market-cap-ranked top 100 across the whole market — S&P 500 sectors top out at ~81 names
-  (Industrials), so within that universe "top 100" is just "all of them."
+  (Industrials), so within that universe "top 100" is just "all of them." Same issue rules out a
+  free "Russell 1000" list — it's FTSE Russell's licensed data, not something a free feed exposes.
+
+## Lists tab
+
+Browsing/bulk-add controls live here instead of cluttering the Screener toolbar:
+
+- **S&P 500 sectors** and the **broader-coverage batches** (see below), each with a scrollable
+  ticker/name table and a one-click "Add to Watchlist."
+- **Your custom lists** (`localStorage` under `tt_custom_lists_v1`): create a named list (e.g.
+  "Nuclear", "Robotics"), bulk-paste tickers into it, remove tickers, rename, or delete. Three ways
+  to add a ticker to a custom list without leaving whatever tab you're on: the **"+ List"** button
+  next to the loaded ticker in the Terminal header, the **"+ List"** button on any Screener row, or
+  typing/pasting directly into a list from this tab. "Save as List" in the Screener toolbar saves
+  the whole current watchlist as a new custom list in one step.
+- Every ticker row across all three sections opens that ticker in the Terminal tab on click.
 - Every real network call funnels through one of two shared rate limiters
   (`src/lib/rateLimiter.js`): 55/min for Finnhub (headroom under its 60/min free-tier cap) and a
   conservative 30/min for the Yahoo candle proxy (unofficial endpoint, no published limit). A full

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import Panel from './Panel.jsx';
+import AddToListButton from './AddToListButton.jsx';
+import { createCustomList } from '../lib/customLists.js';
 import { getQuote, getProfile, getMetrics } from '../lib/finnhub.js';
 import { getCandles } from '../lib/candles.js';
 import { computeTechnicals } from '../lib/technicals.js';
@@ -148,6 +150,13 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
     persistWatchlist(addManyToWatchlist(watchlist, tickers));
     setBulkText('');
     setBulkOpen(false);
+  }
+
+  function handleSaveAsList() {
+    if (watchlist.length === 0) return;
+    const name = window.prompt(`Save this watchlist (${watchlist.length} tickers) as a new list named:`);
+    if (!name || !name.trim()) return;
+    createCustomList(name, watchlist);
   }
 
   function handleClearWatchlist() {
@@ -318,6 +327,9 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
         <button type="button" onClick={handleAddAllBroad}>
           + Add All Broad List ({BROAD_TICKERS.length})
         </button>
+        <button type="button" onClick={handleSaveAsList} disabled={watchlist.length === 0} title="Save the current watchlist as a named list, reusable from the Lists tab">
+          Save as List
+        </button>
         <span className="spacer" />
         <button type="button" onClick={handleClearWatchlist} disabled={watchlist.length === 0}>
           Clear Watchlist
@@ -465,14 +477,12 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                       <td className={`right num ${scoreColorClass(r.momentum?.score)}`}>
                         {r.momentum?.score != null ? Math.round(r.momentum.score) : <span className="na">n/a</span>}
                       </td>
-                      <td>
+                      <td onClick={(e) => e.stopPropagation()} style={{ cursor: 'default', whiteSpace: 'nowrap' }}>
+                        <AddToListButton ticker={ticker} small />{' '}
                         <button
                           type="button"
                           className="icon-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemove(ticker);
-                          }}
+                          onClick={() => handleRemove(ticker)}
                         >
                           Del
                         </button>

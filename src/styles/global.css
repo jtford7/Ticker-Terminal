@@ -550,6 +550,62 @@ tbody tr:hover {
   font-size: 11px;
 }
 
+.add-to-list-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.add-to-list-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 50;
+  margin-top: 4px;
+  min-width: 160px;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.add-to-list-menu button {
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  padding: 6px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.add-to-list-menu button:last-child {
+  border-bottom: none;
+}
+
+.add-to-list-menu button:hover {
+  background: var(--line);
+}
+
+.add-to-list-empty {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.add-to-list-flash {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  font-size: 10px;
+  white-space: nowrap;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 3px 6px;
+}
+
 .portfolio-footer td {
   border-top: 2px solid var(--line);
   border-bottom: none;

@@ -1,4 +1,5 @@
 import { fmtPct, fmtPrice, colorClassForSign, fmtClock, isNum } from '../lib/format.js';
+import AddToListButton from './AddToListButton.jsx';
 
 function sanitizeTicker(raw) {
   return raw.toUpperCase().replace(/[^A-Z0-9.]/g, '');
@@ -79,6 +80,8 @@ export default function Header({
             </>
           )}
           {dataAge && <span className="data-age">as of {fmtClock(dataAge)}</span>}
+          <span className="spacer" />
+          <AddToListButton ticker={loadedSymbol} />
         </div>
       )}
     </header>

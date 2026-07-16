@@ -273,7 +273,7 @@ export default function App() {
       </div>
 
       <div style={{ display: activeTab === 'lists' ? 'block' : 'none' }}>
-        <ListsPanel onOpenTicker={openTicker} />
+        <ListsPanel onOpenTicker={openTicker} active={activeTab === 'lists'} />
       </div>
 
       <div style={{ display: activeTab === 'screener' ? 'block' : 'none' }}>
