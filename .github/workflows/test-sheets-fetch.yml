@@ -11,13 +11,31 @@ jobs:
   test-fetch:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch published Sheet CSV
+      - name: Fetch with default curl UA (-L, verbose redirect chain)
         run: |
           URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=0&single=true&output=csv"
-          echo "Fetching: $URL"
-          echo "---"
-          HTTP_STATUS=$(curl -sS -L -o response.csv -w "%{http_code}" "$URL")
-          echo "HTTP status: $HTTP_STATUS"
-          echo "---"
-          echo "Response body:"
-          cat response.csv
+          echo "=== Attempt 1: default curl User-Agent ==="
+          curl -sS -L -o response1.csv \
+            -w "HTTP status: %{http_code}\nRedirects followed: %{num_redirects}\nFinal URL: %{url_effective}\n" \
+            "$URL"
+          echo "--- Response body ---"
+          cat response1.csv
+          echo
+
+      - name: Fetch with browser-like User-Agent
+        run: |
+          URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=0&single=true&output=csv"
+          echo "=== Attempt 2: browser User-Agent ==="
+          curl -sS -L -o response2.csv \
+            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" \
+            -w "HTTP status: %{http_code}\nRedirects followed: %{num_redirects}\nFinal URL: %{url_effective}\n" \
+            "$URL"
+          echo "--- Response body ---"
+          cat response2.csv
+          echo
+
+      - name: Show verbose redirect chain (headers)
+        run: |
+          URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=0&single=true&output=csv"
+          echo "=== Attempt 3: verbose header trace ==="
+          curl -sS -L -D - -o /dev/null "$URL" | grep -Ei "^(HTTP|location):" || true
