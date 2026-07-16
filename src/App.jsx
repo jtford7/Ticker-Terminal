@@ -9,6 +9,7 @@ import CatalystsPanel from './components/CatalystsPanel.jsx';
 import PortfolioPanel from './components/PortfolioPanel.jsx';
 import ScorePanel from './components/ScorePanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
+import ListsPanel from './components/ListsPanel.jsx';
 import TrendsPanel from './components/TrendsPanel.jsx';
 import { getApiKey, setApiKey as persistApiKey } from './lib/apiKey.js';
 import { getFredKey, setFredKey as persistFredKey } from './lib/fredKey.js';
@@ -210,6 +211,7 @@ export default function App() {
       <div className="tab-bar">
         {[
           ['terminal', 'Terminal'],
+          ['lists', 'Lists'],
           ['screener', 'Screener'],
           ['trends', 'Trends'],
         ].map(([key, label]) => (
@@ -224,9 +226,9 @@ export default function App() {
         ))}
       </div>
 
-      {/* All three tabs stay mounted once visited (hidden via CSS, not
-          unmounted) so an in-progress Screener scan survives switching
-          tabs instead of being silently orphaned mid-scan. */}
+      {/* All tabs stay mounted once visited (hidden via CSS, not unmounted)
+          so an in-progress Screener scan survives switching tabs instead of
+          being silently orphaned mid-scan. */}
       <div style={{ display: activeTab === 'terminal' ? 'block' : 'none' }}>
         {loadedSymbol && (
           <ScorePanel
@@ -270,8 +272,18 @@ export default function App() {
         </div>
       </div>
 
+      <div style={{ display: activeTab === 'lists' ? 'block' : 'none' }}>
+        <ListsPanel onOpenTicker={openTicker} />
+      </div>
+
       <div style={{ display: activeTab === 'screener' ? 'block' : 'none' }}>
-        <ScreenerPanel apiKey={apiKey} fredKey={fredKey} macroScore={macroScore} onOpenTicker={openTicker} />
+        <ScreenerPanel
+          apiKey={apiKey}
+          fredKey={fredKey}
+          macroScore={macroScore}
+          onOpenTicker={openTicker}
+          active={activeTab === 'screener'}
+        />
       </div>
 
       <div style={{ display: activeTab === 'trends' ? 'block' : 'none' }}>

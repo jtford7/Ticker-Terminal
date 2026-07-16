@@ -436,6 +436,11 @@ tbody tr:hover {
   overflow-x: auto;
 }
 
+.table-scroll-tall {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
 .right {
   text-align: right;
 }
