@@ -162,7 +162,7 @@ export default function ListsPanel({ onOpenTicker, active }) {
                 onChange={(e) => setCustomBulkText(e.target.value)}
                 rows={2}
                 style={{ fontFamily: 'var(--font-mono)', fontSize: 12, resize: 'vertical' }}
-                placeholder="OKLO SMR BWXT"
+                placeholder="Tickers like AAPL, MSFT, and GOOGL"
               />
             </div>
             <div className="add-form-actions">

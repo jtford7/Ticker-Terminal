@@ -97,6 +97,10 @@ standing free tier, just a short trial for new accounts.
   sourced from a maintained public dataset — a point-in-time snapshot, not a live feed), adding all
   of the broader-coverage list, or loading any list from the **Lists** tab (see below). "Save as
   List" saves the current watchlist as a new custom list, reusable later.
+- "Analyze" (next to the "Custom List" dropdown) pulls a saved custom list straight into the
+  watchlist and immediately scans whatever in it is new or stale, without a separate "Scan
+  Watchlist" click. The "Any List" filter next to Market Cap/Grade narrows the table to just one
+  custom list's tickers without removing anything else from the watchlist underneath it.
 - There's no free, reliable "Fortune 1000" data source (it's a paywalled/licensed list), so that's
   not included. "Top N by sector" is scoped to S&P 500 constituents in that sector rather than a
   true market-cap-ranked top 100 across the whole market — S&P 500 sectors top out at ~81 names

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Panel from './Panel.jsx';
 import AddToListButton from './AddToListButton.jsx';
-import { createCustomList } from '../lib/customLists.js';
+import { createCustomList, loadCustomLists } from '../lib/customLists.js';
 import { getQuote, getProfile, getMetrics } from '../lib/finnhub.js';
 import { getCandles } from '../lib/candles.js';
 import { computeTechnicals } from '../lib/technicals.js';
@@ -59,6 +59,9 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [marketCapFilter, setMarketCapFilter] = useState('any');
   const [minGradeFilter, setMinGradeFilter] = useState('any');
+  const [listFilter, setListFilter] = useState('any');
+  const [customLists, setCustomLists] = useState(() => loadCustomLists());
+  const [analyzeListId, setAnalyzeListId] = useState('');
   const [sortKey, setSortKey] = useState('grade');
   const [sortDir, setSortDir] = useState(-1);
   const [currentPage, setCurrentPage] = useState(0);
@@ -106,7 +109,11 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   // there's no shared React state to update directly) -- pick up whatever it
   // added whenever this tab becomes visible again.
   useEffect(() => {
-    if (active) setWatchlist(loadWatchlist());
+    if (!active) return;
+    setWatchlist(loadWatchlist());
+    const lists = loadCustomLists();
+    setCustomLists(lists);
+    setAnalyzeListId((prev) => (prev && lists.some((l) => l.id === prev) ? prev : lists[0]?.id ?? ''));
   }, [active]);
 
   function persistWatchlist(next) {
@@ -212,11 +219,8 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
     return Date.now() - r.scannedAt > STALE_MS;
   }
 
-  async function scanAll({ force = false } = {}) {
-    if (!apiKey || watchlist.length === 0 || scanning) return;
-    const targets = force ? watchlist : watchlist.filter(isStale);
-    if (targets.length === 0) return;
-
+  async function scanTickers(targets) {
+    if (!apiKey || targets.length === 0 || scanning) return;
     setScanning(true);
     setProgress({ done: 0, total: targets.length });
 
@@ -228,6 +232,22 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
     );
 
     setScanning(false);
+  }
+
+  async function scanAll({ force = false } = {}) {
+    await scanTickers(force ? watchlist : watchlist.filter(isStale));
+  }
+
+  // Pulls a saved custom list into the watchlist and immediately scans it --
+  // scans by the list's own tickers rather than reading `watchlist` back out
+  // of state right after persisting it, since that state update wouldn't
+  // have landed yet (same render pass) and scanTickers would otherwise run
+  // against the stale pre-merge watchlist.
+  function handleAnalyzeList() {
+    const list = customLists.find((l) => l.id === analyzeListId);
+    if (!list || list.tickers.length === 0) return;
+    persistWatchlist(addManyToWatchlist(watchlist, list.tickers));
+    scanTickers(list.tickers.filter(isStale));
   }
 
   function handleSort(key) {
@@ -253,9 +273,13 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       ? Object.fromEntries(watchlist.map((ticker) => [ticker, computeMover(ticker).direction]))
       : null;
 
+  const listFilterSet =
+    listFilter !== 'any' ? new Set(customLists.find((l) => l.id === listFilter)?.tickers ?? []) : null;
+
   const filteredSortedRows = watchlist
     .map((ticker) => ({ ticker, r: results[ticker] || {} }))
-    .filter(({ r }) => {
+    .filter(({ ticker, r }) => {
+      if (listFilterSet && !listFilterSet.has(ticker)) return false;
       if (marketCapFilter !== 'any') {
         if (marketCapBand(r.profile?.marketCapitalization) !== marketCapFilter) return false;
       }
@@ -336,6 +360,30 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
         </button>
       </form>
 
+      <div className="portfolio-toolbar" style={{ marginBottom: 8 }}>
+        <span className="muted" style={{ fontSize: 11 }}>CUSTOM LIST:</span>
+        {customLists.length > 0 ? (
+          <select value={analyzeListId} onChange={(e) => setAnalyzeListId(e.target.value)}>
+            {customLists.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name} ({l.tickers.length})
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="muted" style={{ fontSize: 11 }}>none yet -- build one in the Lists tab</span>
+        )}
+        <button
+          type="button"
+          className="amber"
+          onClick={handleAnalyzeList}
+          disabled={!apiKey || !analyzeListId || scanning}
+          title="Pulls this list into the watchlist and scans whatever in it is new or stale"
+        >
+          Analyze
+        </button>
+      </div>
+
       {bulkOpen && (
         <form className="add-form" onSubmit={handleBulkAdd} style={{ marginBottom: 10 }}>
           <div className="add-form-field" style={{ gridColumn: '1 / -1' }}>
@@ -393,6 +441,14 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
           {Object.entries(GRADE_FILTER_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
+            </option>
+          ))}
+        </select>
+        <select value={listFilter} onChange={(e) => { setListFilter(e.target.value); setCurrentPage(0); }}>
+          <option value="any">Any List</option>
+          {customLists.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name} ({l.tickers.length})
             </option>
           ))}
         </select>
@@ -512,8 +568,11 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
         large watchlist may take a while — but results are saved to this browser as they come in, so they survive a
         page reload or switching tabs, and "Scan Watchlist" only re-fetches tickers that are new or scanned more than
         24h ago (hover a Grade cell to see when it was last scanned). Use "Rescan All" to force a fresh pull on
-        everything. Grades use the same Composite Score as the Terminal tab. To add a single S&amp;P 500 sector or one
-        of the broader-coverage batches instead of everything at once, use the <strong>Lists</strong> tab. Broader
+        everything. Grades use the same Composite Score as the Terminal tab. "Analyze" pulls a custom list (built in
+        the <strong>Lists</strong> tab) into the watchlist and immediately scans whatever's new or stale in it; the
+        "Any List" filter next to Market Cap/Grade narrows the table below to just one custom list's tickers without
+        removing the rest of your watchlist. To add a single S&amp;P 500 sector or one of the broader-coverage
+        batches instead of everything at once, also use the Lists tab. Broader
         coverage (NASDAQ/NYSE names beyond the S&amp;P 500, junk securities like rights/warrants/units filtered out)
         comes from a published Google Sheet using live <code>GOOGLEFINANCE()</code> formulas, fetched by the same
         background scan as everything else — real price/market-cap/52-week data, but always "n/a" for Grade/Quality/
