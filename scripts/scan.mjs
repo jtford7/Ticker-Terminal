@@ -98,6 +98,13 @@ function parseCsv(text) {
 // null, since that needs fundamentals this data doesn't provide). Failures
 // on one tab don't block the others -- this is supplementary data, never
 // the primary S&P 500 scan.
+// No real public company has approached $10T as of 2026 -- GOOGLEFINANCE's
+// "marketcap" attribute is unreliable for foreign-primary-listed ADRs (e.g.
+// TSM, ASML), sometimes returning a figure in the wrong currency/unit
+// entirely (observed: TSM read as ~$60T). Rather than display a nonsensical
+// number, null it out, same as any other missing-data case.
+const MAX_PLAUSIBLE_MCAP_MILLIONS = 10_000_000; // $10T expressed in millions
+
 async function fetchBroadSheetResults() {
   const entries = {};
   for (const sheet of BROAD_SHEETS) {
@@ -119,7 +126,10 @@ async function fetchBroadSheetResults() {
         // Number('') is 0, not NaN -- a blank cell must not silently become
         // a real-looking $0 market cap, so check for blank explicitly.
         const rawMcap = row[idx.MarketCap]?.trim();
-        const marketCapitalization = rawMcap ? Number(rawMcap) / 1e6 : null;
+        let marketCapitalization = rawMcap ? Number(rawMcap) / 1e6 : null;
+        if (marketCapitalization != null && marketCapitalization > MAX_PLAUSIBLE_MCAP_MILLIONS) {
+          marketCapitalization = null;
+        }
         entries[ticker] = {
           quote: {
             c: price,

@@ -171,7 +171,10 @@ market cap, and 52-week range, but never a Composite Score — that needs fundam
 always read "n/a" for these tickers, same as any other missing-data case. Only Finnhub-covered
 S&P 500 names get a full grade. Market cap for ADRs (foreign-primary-listed tickers trading in the
 US, e.g. TSM, ASML, HSBC) is a known soft spot for automated feeds generally, not just this one —
-treat that column as informational for those names, not authoritative.
+`GOOGLEFINANCE`'s `marketcap` attribute has been observed returning a figure in the wrong
+currency/unit for these names (e.g. TSM read as ~$60T). `scripts/scan.mjs` nulls out any Sheets
+market cap above $10T (no real company has approached that as of 2026) rather than display a
+nonsensical number, but treat that column as informational for ADRs generally, not authoritative.
 
 To extend coverage further: publish another Sheet tab (File → Share → Publish to web → CSV, for
 that specific tab) and add a `{ name, url }` entry to `BROAD_SHEETS` in `src/data/broadSheets.js`

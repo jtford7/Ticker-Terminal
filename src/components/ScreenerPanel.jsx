@@ -242,6 +242,17 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
 
   const staleCount = watchlist.filter(isStale).length;
 
+  // computeMover() re-parses the whole grade-history blob from localStorage
+  // on every call -- fine for the ~50 rows actually rendered per page, but
+  // calling it inside the sort comparator would run it O(n log n) times
+  // against the full (possibly thousands-long) filtered list. Precompute
+  // once per render instead, only when the Trend column is actually driving
+  // the sort.
+  const trendDirectionByTicker =
+    sortKey === 'trend'
+      ? Object.fromEntries(watchlist.map((ticker) => [ticker, computeMover(ticker).direction]))
+      : null;
+
   const filteredSortedRows = watchlist
     .map((ticker) => ({ ticker, r: results[ticker] || {} }))
     .filter(({ r }) => {
@@ -260,9 +271,28 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       if (sortKey === 'ticker') {
         av = a.ticker;
         bv = b.ticker;
+      } else if (sortKey === 'price') {
+        av = a.r.quote?.c ?? -Infinity;
+        bv = b.r.quote?.c ?? -Infinity;
+      } else if (sortKey === 'changePct') {
+        av = a.r.quote?.dp ?? -Infinity;
+        bv = b.r.quote?.dp ?? -Infinity;
       } else if (sortKey === 'marketCap') {
         av = a.r.profile?.marketCapitalization ?? -Infinity;
         bv = b.r.profile?.marketCapitalization ?? -Infinity;
+      } else if (sortKey === 'trend') {
+        const rank = { up: 1, same: 0, down: -1 };
+        av = rank[trendDirectionByTicker[a.ticker]] ?? -Infinity;
+        bv = rank[trendDirectionByTicker[b.ticker]] ?? -Infinity;
+      } else if (sortKey === 'quality') {
+        av = a.r.quality?.score ?? -Infinity;
+        bv = b.r.quality?.score ?? -Infinity;
+      } else if (sortKey === 'value') {
+        av = a.r.value?.score ?? -Infinity;
+        bv = b.r.value?.score ?? -Infinity;
+      } else if (sortKey === 'momentum') {
+        av = a.r.momentum?.score ?? -Infinity;
+        bv = b.r.momentum?.score ?? -Infinity;
       } else {
         av = a.r.grade?.score ?? -Infinity;
         bv = b.r.grade?.score ?? -Infinity;
@@ -411,18 +441,30 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                   <th className="sortable" onClick={() => handleSort('ticker')}>
                     Ticker {sortKey === 'ticker' ? (sortDir === 1 ? '▲' : '▼') : ''}
                   </th>
-                  <th className="right">Price</th>
-                  <th className="right">Chg %</th>
+                  <th className="right sortable" onClick={() => handleSort('price')}>
+                    Price {sortKey === 'price' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="right sortable" onClick={() => handleSort('changePct')}>
+                    Chg % {sortKey === 'changePct' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
                   <th className="right sortable" onClick={() => handleSort('marketCap')}>
                     Market Cap {sortKey === 'marketCap' ? (sortDir === 1 ? '▲' : '▼') : ''}
                   </th>
                   <th className="right sortable" onClick={() => handleSort('grade')}>
                     Grade {sortKey === 'grade' ? (sortDir === 1 ? '▲' : '▼') : ''}
                   </th>
-                  <th className="right">Trend</th>
-                  <th className="right">Quality</th>
-                  <th className="right">Value</th>
-                  <th className="right">Momentum</th>
+                  <th className="right sortable" onClick={() => handleSort('trend')}>
+                    Trend {sortKey === 'trend' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="right sortable" onClick={() => handleSort('quality')}>
+                    Quality {sortKey === 'quality' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="right sortable" onClick={() => handleSort('value')}>
+                    Value {sortKey === 'value' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="right sortable" onClick={() => handleSort('momentum')}>
+                    Momentum {sortKey === 'momentum' ? (sortDir === 1 ? '▲' : '▼') : ''}
+                  </th>
                   <th></th>
                 </tr>
               </thead>
