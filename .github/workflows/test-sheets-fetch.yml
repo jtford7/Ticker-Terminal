@@ -1,41 +1,41 @@
 name: Test Google Sheets fetch
 
 # Throwaway diagnostic workflow -- checks whether a GitHub Actions runner can
-# fetch a published Google Sheets CSV export (same request a real background
-# scan would make), since Google may treat automated/non-browser requests
-# differently than a real browser session. Safe to delete once answered.
+# fetch published Google Sheets CSV exports at scale (500 tickers/tab), same
+# as a real background scan would. Safe to delete once answered.
 on:
   workflow_dispatch: {}
 
 jobs:
   test-fetch:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        batch:
+          - name: "broad_batch_1 (500 tickers)"
+            url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=558065716&single=true&output=csv"
+          - name: "broad_batch_2 (500 tickers)"
+            url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=841106654&single=true&output=csv"
     steps:
-      - name: Fetch with default curl UA (-L, verbose redirect chain)
+      - name: Fetch and analyze ${{ matrix.batch.name }}
         run: |
-          URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=0&single=true&output=csv"
-          echo "=== Attempt 1: default curl User-Agent ==="
-          curl -sS -L -o response1.csv \
-            -w "HTTP status: %{http_code}\nRedirects followed: %{num_redirects}\nFinal URL: %{url_effective}\n" \
-            "$URL"
-          echo "--- Response body ---"
-          cat response1.csv
-          echo
-
-      - name: Fetch with browser-like User-Agent
-        run: |
-          URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=0&single=true&output=csv"
-          echo "=== Attempt 2: browser User-Agent ==="
-          curl -sS -L -o response2.csv \
-            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" \
-            -w "HTTP status: %{http_code}\nRedirects followed: %{num_redirects}\nFinal URL: %{url_effective}\n" \
-            "$URL"
-          echo "--- Response body ---"
-          cat response2.csv
-          echo
-
-      - name: Show verbose redirect chain (headers)
-        run: |
-          URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS7u2PVDGO4fRGjLQijYsR3zHO4oC5imKZ6b_RRQAsIWNktqNadPd95bYFY-V3QZBmRzzy0qp_KII7N/pub?gid=0&single=true&output=csv"
-          echo "=== Attempt 3: verbose header trace ==="
-          curl -sS -L -D - -o /dev/null "$URL" | grep -Ei "^(HTTP|location):" || true
+          echo "=== ${{ matrix.batch.name }} ==="
+          START=$(date +%s.%N)
+          HTTP_STATUS=$(curl -sS -L -o response.csv -w "%{http_code}" "${{ matrix.batch.url }}")
+          END=$(date +%s.%N)
+          ELAPSED=$(echo "$END - $START" | bc)
+          echo "HTTP status: $HTTP_STATUS"
+          echo "Elapsed: ${ELAPSED}s"
+          echo "Row count (incl. header): $(wc -l < response.csv)"
+          echo "File size: $(wc -c < response.csv) bytes"
+          echo ""
+          echo "--- First 5 data rows ---"
+          head -6 response.csv
+          echo ""
+          echo "--- Error/empty cell check ---"
+          NA_COUNT=$(grep -o '#N/A' response.csv | wc -l || true)
+          LOADING_COUNT=$(grep -o 'Loading' response.csv | wc -l || true)
+          EMPTY_FIELD_COUNT=$(awk -F'\t' '{for(i=1;i<=NF;i++) if($i=="") c++} END{print c+0}' response.csv)
+          echo "#N/A occurrences: $NA_COUNT"
+          echo "'Loading' occurrences: $LOADING_COUNT"
+          echo "Empty field count: $EMPTY_FIELD_COUNT"
