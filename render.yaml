@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: ticker-terminal
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20.11.0
+    autoDeploy: true

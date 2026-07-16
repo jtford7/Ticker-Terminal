@@ -33,12 +33,27 @@ npm start
 `npm start` serves the built `dist/` directory and the `/api/candles` proxy from a single Express
 process on `$PORT` (default 8080).
 
-## Deploy (Fly.io)
+## Deploy (Render — free tier)
+
+1. Push this repo to GitHub (already done if you're reading this from the deployed branch).
+2. In the Render dashboard: **New → Blueprint**, point it at this repo. Render reads
+   `render.yaml` and provisions a single free web service (`npm install && npm run build` to
+   build, `npm start` to run) — no further config needed.
+3. Once deployed, open the Render URL, click the API key gear icon, and paste a free Finnhub key.
+
+Render's free plan spins the service down after 15 minutes idle; the next request takes about a
+minute to wake it back up. No credit card required.
+
+## Deploy (Fly.io — paid, no free tier as of 2026)
 
 ```bash
 fly launch --no-deploy   # first time only, reuses fly.toml
 fly deploy
 ```
+
+`fly.toml` sets `auto_stop_machines`/`min_machines_running = 0` so the app scales to zero when
+idle, keeping cost minimal (roughly $0–2/month for this workload) — but Fly no longer offers a
+standing free tier, just a short trial for new accounts.
 
 ## Data notes
 
