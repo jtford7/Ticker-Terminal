@@ -1,6 +1,4 @@
 {
-  "generatedAt": "2026-07-16T15:30:00.000Z",
-  "prices": {
-    "TESTX": { "c": 91.2, "d": 3.9, "dp": 4.47, "h": 91.5, "l": 88.5, "pc": 87.3 }
-  }
+  "generatedAt": null,
+  "prices": {}
 }

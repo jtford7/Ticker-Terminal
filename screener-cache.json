@@ -1,14 +1,4 @@
 {
-  "generatedAt": "2026-07-16T12:00:00.000Z",
-  "results": {
-    "TESTX": {
-      "quote": { "c": 88.5, "d": 1.2, "dp": 1.37, "h": 89, "l": 87, "pc": 87.3 },
-      "profile": { "name": "Test Corp X", "exchange": "NASDAQ", "marketCapitalization": 120000, "finnhubIndustry": "Technology" },
-      "quality": { "score": 82, "inputs": {} },
-      "value": { "score": 65, "inputs": {} },
-      "momentum": { "score": 70, "inputs": { "trendVerdict": "UPTREND" } },
-      "grade": { "score": 74, "letter": "B" },
-      "scannedAt": 1784289600000
-    }
-  }
+  "generatedAt": null,
+  "results": {}
 }
