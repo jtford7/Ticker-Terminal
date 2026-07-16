@@ -28,10 +28,19 @@ export function fmtLargeNumber(v) {
   return v.toFixed(0);
 }
 
+// No real public company has approached $10T as of 2026 -- both Finnhub and
+// the Google Sheets broad-coverage source have been observed returning
+// market cap in the wrong currency/unit for foreign-primary-listed ADRs
+// (e.g. TSM read as ~$60T). Treat anything past that ceiling as unreliable
+// and show "n/a" rather than a nonsensical figure.
+const MAX_PLAUSIBLE_MARKET_CAP = 10e12;
+
 // Finnhub market cap / shares outstanding are already expressed in millions.
 export function fmtMarketCapFromMillions(v) {
   if (!isNum(v)) return null;
-  return fmtLargeNumber(v * 1e6);
+  const dollars = v * 1e6;
+  if (dollars > MAX_PLAUSIBLE_MARKET_CAP) return null;
+  return fmtLargeNumber(dollars);
 }
 
 export function fmtSharesFromMillions(v) {
