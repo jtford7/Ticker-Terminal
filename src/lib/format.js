@@ -39,6 +39,12 @@ export function fmtSharesFromMillions(v) {
   return fmtLargeNumber(v * 1e6);
 }
 
+// Finnhub's *DayAverageTradingVolume metrics are also expressed in millions.
+export function fmtVolumeFromMillions(v) {
+  if (!isNum(v)) return null;
+  return fmtLargeNumber(v * 1e6);
+}
+
 export function fmtVolume(v) {
   return fmtLargeNumber(v);
 }

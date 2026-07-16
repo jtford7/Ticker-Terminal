@@ -87,7 +87,9 @@ export default function App() {
 
       (async () => {
         try {
-          const [candles, spy] = await Promise.all([getCandles(symbol, '1y'), getCandles('SPY', '1y')]);
+          // Fetch 2y of history even though only ~1y of MAs/returns are shown --
+          // a 252-trading-day (12M) lookback needs more than exactly 1y of candles.
+          const [candles, spy] = await Promise.all([getCandles(symbol, '2y'), getCandles('SPY', '2y')]);
           const tech = computeTechnicals(candles, spy);
           setLatestVolume(candles.volumes?.[candles.volumes.length - 1] ?? null);
           patchData('technicals', tech);

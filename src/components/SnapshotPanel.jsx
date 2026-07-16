@@ -7,6 +7,7 @@ import {
   fmtMarketCapFromMillions,
   fmtSharesFromMillions,
   fmtVolume,
+  fmtVolumeFromMillions,
   fmtNum,
   colorClassForSign,
 } from '../lib/format.js';
@@ -52,7 +53,7 @@ export default function SnapshotPanel({ quote, profile, metrics, latestVolume, l
           <KVRow label="Market Cap" value={fmtMarketCapFromMillions(profile?.marketCapitalization)} />
           <KVRow label="Shares Out" value={fmtSharesFromMillions(profile?.shareOutstanding)} />
           <KVRow label="Volume" value={fmtVolume(latestVolume)} title="latest session volume" />
-          <KVRow label="Avg Vol (10D)" value={fmtVolume(avgVolume10D)} />
+          <KVRow label="Avg Vol (10D)" value={fmtVolumeFromMillions(avgVolume10D)} />
           <KVRow label="Beta" value={fmtNum(beta)} title="5Y monthly beta vs S&P 500" />
           <KVRow label="Industry" value={profile?.finnhubIndustry} />
         </>
