@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Panel from './Panel.jsx';
 import AddToListButton from './AddToListButton.jsx';
+import Sparkline from './Sparkline.jsx';
 import { createCustomList, loadCustomLists } from '../lib/customLists.js';
 import { getQuote, getProfile, getMetrics } from '../lib/finnhub.js';
 import { getCandles } from '../lib/candles.js';
@@ -184,9 +185,14 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       ]);
 
       let technicals = null;
+      let sparkline = null;
       try {
         const [candles, spy] = await Promise.all([getCandles(ticker, '2y'), getCandles('SPY', '2y')]);
         technicals = computeTechnicals(candles, spy);
+        // Last 30 closes, reusing the candles already fetched for
+        // technicals rather than a separate request -- just enough points
+        // for a compact inline trend line in the table, not a real chart.
+        sparkline = candles.closes?.filter((c) => c != null).slice(-30) ?? null;
       } catch {
         // Momentum sub-score just excludes this input -- not fatal to the scan.
       }
@@ -206,7 +212,7 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
       const now = Date.now();
       setResults((prev) => ({
         ...prev,
-        [ticker]: { quote, profile, quality, value, momentum, grade, loading: false, error: false, scannedAt: now, priceUpdatedAt: now },
+        [ticker]: { quote, profile, quality, value, momentum, grade, sparkline, loading: false, error: false, scannedAt: now, priceUpdatedAt: now },
       }));
     } catch {
       setResults((prev) => ({ ...prev, [ticker]: { ...(prev[ticker] || {}), loading: false, error: true } }));
@@ -480,6 +486,9 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                   <th className="right sortable" onClick={() => handleSort('changePct')}>
                     Chg % {sortKey === 'changePct' ? (sortDir === 1 ? '▲' : '▼') : ''}
                   </th>
+                  <th className="right" title="Last 30 scanned closes -- only available for tickers scanned in this browser, not background/Sheets-sourced rows">
+                    30D
+                  </th>
                   <th className="right sortable" onClick={() => handleSort('marketCap')}>
                     Market Cap {sortKey === 'marketCap' ? (sortDir === 1 ? '▲' : '▼') : ''}
                   </th>
@@ -512,6 +521,9 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                       </td>
                       <td className={`right num ${colorClassForSign(r.quote?.dp)}`}>
                         {r.loading ? '' : fmtPct(r.quote?.dp) ?? <span className="na">n/a</span>}
+                      </td>
+                      <td className="right">
+                        <Sparkline values={r.sparkline} />
                       </td>
                       <td className="right num">{fmtMarketCapFromMillions(r.profile?.marketCapitalization) ?? <span className="na">n/a</span>}</td>
                       <td

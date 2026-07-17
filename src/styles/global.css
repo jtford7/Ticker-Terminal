@@ -126,6 +126,7 @@ select {
     'chart chart chart'
     'snapshot fundamentals valuation'
     'technicals technicals catalysts'
+    'peers peers peers'
     'portfolio portfolio portfolio';
   gap: 1px;
   background: var(--line);
@@ -143,6 +144,7 @@ select {
       'valuation'
       'technicals'
       'catalysts'
+      'peers'
       'portfolio';
   }
 }
@@ -183,6 +185,9 @@ select {
 }
 .area-technicals {
   grid-area: technicals;
+}
+.area-peers {
+  grid-area: peers;
 }
 .area-catalysts {
   grid-area: catalysts;
@@ -921,4 +926,18 @@ th.sortable:hover {
   font-weight: 700;
   letter-spacing: 0.05em;
   white-space: nowrap;
+}
+
+/* ---------- sparkline ---------- */
+
+.sparkline {
+  vertical-align: middle;
+  display: inline-block;
+}
+
+/* ---------- market wire ---------- */
+
+.wire-scroll {
+  max-height: 220px;
+  overflow-y: auto;
 }

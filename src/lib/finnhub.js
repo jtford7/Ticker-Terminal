@@ -62,6 +62,16 @@ export async function getEarningsCalendar(symbol, apiKey) {
   return cachedGet(key, url);
 }
 
+// General market headlines (not ticker-specific) for the Market Wire panel.
+// Shares the default 5-minute cache TTL, which doubles as the wire's
+// refresh cadence -- no point polling faster than the cache would serve
+// stale data anyway.
+export async function getMarketNews(apiKey, opts) {
+  const key = 'market:news';
+  const url = `${BASE}/news?category=general&token=${apiKey}`;
+  return cachedGet(key, url, opts);
+}
+
 export async function getCompanyNews(symbol, apiKey) {
   const key = `${symbol}:news`;
   const from = dateStr(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000));

@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
 import TickerTape from './components/TickerTape.jsx';
 import ApiKeyModal from './components/ApiKeyModal.jsx';
 import ChartPanel from './components/ChartPanel.jsx';
+import MarketWirePanel from './components/MarketWirePanel.jsx';
 import SnapshotPanel from './components/SnapshotPanel.jsx';
 import FundamentalsPanel from './components/FundamentalsPanel.jsx';
 import ValuationPanel from './components/ValuationPanel.jsx';
 import TechnicalsPanel from './components/TechnicalsPanel.jsx';
 import CatalystsPanel from './components/CatalystsPanel.jsx';
 import PortfolioPanel from './components/PortfolioPanel.jsx';
+import PeerComparisonPanel from './components/PeerComparisonPanel.jsx';
 import ScorePanel from './components/ScorePanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
@@ -21,10 +23,22 @@ import { computeTechnicals } from './lib/technicals.js';
 import { getMacroSnapshot } from './lib/fred.js';
 import { useLiveQuote } from './lib/useLiveQuote.js';
 import { getEdgarFundamentals } from './lib/edgar.js';
+import { findPeers } from './lib/peers.js';
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 
-const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news', 'edgar'];
+const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news', 'edgar', 'peers'];
+
+const TABS = [
+  ['terminal', 'Terminal'],
+  ['lists', 'Lists'],
+  ['screener', 'Screener'],
+  ['trends', 'Trends'],
+];
+
+function isTypingTarget(el) {
+  return Boolean(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+}
 
 function emptyState(value) {
   return PANEL_KEYS.reduce((acc, k) => ({ ...acc, [k]: value }), {});
@@ -39,6 +53,7 @@ export default function App() {
   const [inputValue, setInputValue] = useState('');
   const [loadedSymbol, setLoadedSymbol] = useState('');
   const [dataAge, setDataAge] = useState(null);
+  const tickerInputRef = useRef(null);
 
   const [data, setData] = useState(emptyState(null));
   const [loading, setLoading] = useState(emptyState(false));
@@ -158,6 +173,34 @@ export default function App() {
           patchLoading('candles', false);
         }
       })(),
+
+      // Peer comparison (BBG's "RV" function, roughly) -- only covers S&P
+      // 500 constituents since that's the only universe with sector data
+      // available client-side; see src/lib/peers.js. Metrics only, no
+      // per-peer quote call: this is a relative-valuation comparison, not
+      // a price display, and every peer call here shares the same Finnhub
+      // rate-limit queue as the ticker tape's ~49-symbol REST seed, which
+      // can otherwise back up badly on a cold page load -- halving the
+      // per-peer call count matters more than showing a redundant price.
+      (async () => {
+        const peerTickers = findPeers(symbol, 5);
+        if (peerTickers.length === 0) {
+          patchData('peers', []);
+          patchLoading('peers', false);
+          return;
+        }
+        const settled = await Promise.allSettled(
+          peerTickers.map(async (peerTicker) => {
+            const metrics = await getMetrics(peerTicker, apiKey);
+            const value = computeValueScore(metrics);
+            return { ticker: peerTicker, ...value.inputs, score: value.score };
+          })
+        );
+        const peers = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+        if (peers.length === 0) patchError('peers', true);
+        patchData('peers', peers);
+        patchLoading('peers', false);
+      })(),
     ];
 
     await Promise.allSettled(tasks);
@@ -180,6 +223,25 @@ export default function App() {
           dp: data.quote.pc ? ((liveQuote.price - data.quote.pc) / data.quote.pc) * 100 : data.quote.dp,
         }
       : data.quote;
+
+  // Keyboard-first navigation: "/" jumps to the ticker input from anywhere
+  // (common web-app convention), 1-4 switch tabs -- both ignored while
+  // already typing in a field so this doesn't hijack normal input.
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (isTypingTarget(document.activeElement)) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        tickerInputRef.current?.focus();
+        tickerInputRef.current?.select();
+        return;
+      }
+      const index = ['1', '2', '3', '4'].indexOf(e.key);
+      if (index !== -1) setActiveTab(TABS[index][0]);
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   function openTicker(ticker) {
     setInputValue(ticker);
@@ -220,20 +282,17 @@ export default function App() {
         headerLoading={loading.quote}
         apiKeySet={Boolean(apiKey)}
         onOpenSettings={() => setSettingsOpen(true)}
+        tickerInputRef={tickerInputRef}
       />
 
       <div className="tab-bar">
-        {[
-          ['terminal', 'Terminal'],
-          ['lists', 'Lists'],
-          ['screener', 'Screener'],
-          ['trends', 'Trends'],
-        ].map(([key, label]) => (
+        {TABS.map(([key, label], i) => (
           <button
             key={key}
             type="button"
             className={`tab-button ${activeTab === key ? 'active' : ''}`}
             onClick={() => setActiveTab(key)}
+            title={`Press ${i + 1} from anywhere to jump here`}
           >
             {label}
           </button>
@@ -244,6 +303,8 @@ export default function App() {
           so an in-progress Screener scan survives switching tabs instead of
           being silently orphaned mid-scan. */}
       <div style={{ display: activeTab === 'terminal' ? 'block' : 'none' }}>
+        <MarketWirePanel apiKey={apiKey} />
+
         {loadedSymbol && (
           <ScorePanel
             quality={qualityScore}
@@ -282,6 +343,7 @@ export default function App() {
                 loading={loading.earnings || loading.news}
                 error={errors.earnings && errors.news}
               />
+              <PeerComparisonPanel peers={data.peers} loading={loading.peers} onOpenTicker={openTicker} />
             </>
           ) : (
             <div className="panel area-intro">

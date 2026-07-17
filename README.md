@@ -100,6 +100,41 @@ standing free tier, just a short trial for new accounts.
   [`lightweight-charts`](https://github.com/tradingview/lightweight-charts) (free, MIT-licensed),
   using the same Yahoo candle data already fetched for Technicals — no extra network call, no live
   data required. Informational only, same as the rest of the Terminal tab.
+- The Screener table's "30D" column renders a tiny inline sparkline (`src/components/Sparkline.jsx`,
+  hand-rolled SVG, no dependency) from the last 30 closes of whatever candle data a manual scan
+  already fetched for that ticker's Technicals — same "reuse what's already being fetched" approach
+  as the chart panel. Only populated for tickers scanned in this browser; background/Sheets-sourced
+  rows show "n/a" here like they already do for Grade/Quality/Value/Momentum.
+
+## Peer comparison
+
+- The Terminal tab's "Peer Comparison" panel (BBG's "RV" function, roughly) shows up to 5 same-sector
+  S&amp;P 500 names' P/E, P/S, PEG, and Value Score next to whatever ticker is loaded
+  (`src/lib/peers.js` picks peers from `sp500.js`'s sector field; only covers S&amp;P 500
+  constituents since that's the only ticker universe with sector data available client-side). Metrics
+  only, deliberately no per-peer price fetch, to keep this to one Finnhub call per peer rather than
+  two.
+- **Known tradeoff**: this panel's fetches share the same Finnhub free-tier rate limit as the ticker
+  tape's ~49-symbol REST seed. On a cold page load with the tape expanded, that seed can consume most
+  of the rate-limit window before peer comparison's own calls get a turn, so it may take up to a
+  minute to populate; it's fast on later loads (once the tape's data is cached) or with the tape
+  minimized. Verified this is a pacing issue and not a logic bug by isolating it with the tape
+  collapsed — all 5 peers populated correctly within 5 seconds.
+
+## Keyboard shortcuts
+
+- Press `/` from anywhere (except while already typing in a field) to jump focus to the ticker
+  input — the input is blurred right after a successful Load specifically so this and the next
+  shortcut work immediately afterward, without needing to click away first.
+- Press `1`-`4` to switch tabs (Terminal / Lists / Screener / Trends), same guard against hijacking
+  actual typing.
+
+## Market Wire
+
+- A small always-visible panel at the top of the Terminal tab (`src/components/MarketWirePanel.jsx`)
+  showing general market headlines (Finnhub's `/news?category=general`, not ticker-specific — see
+  `CatalystsPanel` for the per-ticker news list). Refreshes every 5 minutes on its own timer, visible
+  even before you've loaded a ticker, unlike everything else in the Terminal tab.
 
 ## Ticker tape
 

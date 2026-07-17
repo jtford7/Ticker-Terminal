@@ -19,6 +19,7 @@ export default function Header({
   headerLoading,
   apiKeySet,
   onOpenSettings,
+  tickerInputRef,
 }) {
   function handleChange(e) {
     onInputChange(sanitizeTicker(e.target.value));
@@ -26,7 +27,13 @@ export default function Header({
 
   function handleSubmit(e) {
     e.preventDefault();
-    if (inputValue) onSubmit(inputValue);
+    if (!inputValue) return;
+    onSubmit(inputValue);
+    // Blur so the 1-4 tab-switch keyboard shortcuts work immediately after
+    // loading a ticker, rather than requiring a click away from the input
+    // first -- Enter-to-submit is the single most common moment someone
+    // would reach for a shortcut next.
+    tickerInputRef?.current?.blur();
   }
 
   const price = quote?.c;
@@ -42,6 +49,7 @@ export default function Header({
         <span className="brand">TICKER TERMINAL</span>
         <form className="ticker-form" onSubmit={handleSubmit}>
           <input
+            ref={tickerInputRef}
             className="ticker-input"
             type="text"
             value={inputValue}
@@ -49,6 +57,7 @@ export default function Header({
             placeholder="TICKER"
             maxLength={15}
             aria-label="Ticker symbol"
+            title="Press / from anywhere to jump here"
           />
           <button type="submit" disabled={!inputValue}>
             Load
