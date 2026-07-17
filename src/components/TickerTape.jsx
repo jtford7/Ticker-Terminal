@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getQuote } from '../lib/finnhub.js';
-import { connectFinnhubTrades } from '../lib/finnhubSocket.js';
+import { subscribeLiveQuote } from '../lib/liveQuotes.js';
 import { TOP_50_TICKERS } from '../data/top50.js';
 import { fmtPrice, fmtPct, colorClassForSign } from '../lib/format.js';
 
@@ -54,14 +54,17 @@ export default function TickerTape({ apiKey, onOpenTicker }) {
   }, [apiKey, collapsed]);
 
   // Finnhub's free-tier WebSocket trade feed -- real-time, unlike the
-  // REST /quote endpoint's ~15min delay -- capped at 50 concurrent symbols,
-  // which is exactly what this list is sized to.
+  // REST /quote endpoint's ~15min delay. Shares one connection (and, for
+  // any symbol also loaded in the Terminal tab, one subscription) with
+  // useLiveQuote via src/lib/liveQuotes.js.
   useEffect(() => {
-    if (!apiKey || collapsed) return;
-    const disconnect = connectFinnhubTrades(apiKey, SYMBOLS, (symbol, price) => {
-      setPrices((prev) => ({ ...prev, [symbol]: { pc: prev[symbol]?.pc ?? null, last: price } }));
-    });
-    return disconnect;
+    if (!apiKey || collapsed) return undefined;
+    const unsubscribes = SYMBOLS.map((symbol) =>
+      subscribeLiveQuote(apiKey, symbol, (price) => {
+        setPrices((prev) => ({ ...prev, [symbol]: { pc: prev[symbol]?.pc ?? null, last: price } }));
+      })
+    );
+    return () => unsubscribes.forEach((unsub) => unsub());
   }, [apiKey, collapsed]);
 
   const rows = useMemo(

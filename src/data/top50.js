@@ -1,10 +1,16 @@
-// Manually curated snapshot of ~50 of the largest US-listed companies by
-// market cap, used to seed the ticker tape's WebSocket subscription list --
+// Manually curated snapshot of the largest US-listed companies by market
+// cap, used to seed the ticker tape's WebSocket subscription list --
 // Finnhub's free-tier real-time trade feed caps out at 50 concurrent
 // symbols (see README), so this needs to be a fixed list rather than
 // derived live. Like src/data/sp500.js, this is a point-in-time snapshot
 // that will drift as rankings shift -- exact ordering doesn't matter for a
 // scrolling tape, only that the names are reliably large caps.
+//
+// Intentionally 49, not 50: the Terminal tab's loaded ticker also rides
+// this same shared WebSocket connection for live pricing (see
+// src/lib/liveQuotes.js), so one slot is reserved for whatever ticker
+// you're actively looking at -- guarantees the combined subscription count
+// never exceeds the free-tier cap, even if that ticker isn't in this list.
 export const TOP_50_TICKERS = [
   { ticker: 'AAPL', name: 'Apple' },
   { ticker: 'MSFT', name: 'Microsoft' },
@@ -55,5 +61,4 @@ export const TOP_50_TICKERS = [
   { ticker: 'AMD', name: 'Advanced Micro Devices' },
   { ticker: 'QCOM', name: 'Qualcomm' },
   { ticker: 'INTU', name: 'Intuit' },
-  { ticker: 'CAT', name: 'Caterpillar' },
 ];
