@@ -878,3 +878,47 @@ th.sortable:hover {
   padding: 2px 8px;
   font-size: 11px;
 }
+
+/* ---------- flash on tick ---------- */
+
+.flash-up {
+  animation: flash-up 700ms ease-out;
+}
+
+.flash-down {
+  animation: flash-down 700ms ease-out;
+}
+
+@keyframes flash-up {
+  0% {
+    background: rgba(0, 217, 100, 0.4);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@keyframes flash-down {
+  0% {
+    background: rgba(255, 65, 54, 0.4);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-up,
+  .flash-down {
+    animation: none;
+  }
+}
+
+/* ---------- market session badge ---------- */
+
+.market-session {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}

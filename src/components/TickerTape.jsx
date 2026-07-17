@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getQuote } from '../lib/finnhub.js';
 import { subscribeLiveQuote } from '../lib/liveQuotes.js';
+import { useFlashOnChange } from '../lib/useFlashOnChange.js';
 import { TOP_50_TICKERS } from '../data/top50.js';
 import { fmtPrice, fmtPct, colorClassForSign } from '../lib/format.js';
 
@@ -21,6 +22,27 @@ function saveCollapsed(v) {
   } catch {
     /* localStorage unavailable, ignore */
   }
+}
+
+// Its own component (rather than inlined in the .map() below) so each
+// ticker gets an independent useFlashOnChange instance -- hooks can't be
+// called from inside a loop in the parent.
+function TickerTapeItem({ ticker, last, changePct, hidden, onOpenTicker }) {
+  const priceFlash = useFlashOnChange(last);
+  return (
+    <button
+      type="button"
+      className="ticker-tape-item"
+      onClick={() => onOpenTicker?.(ticker)}
+      tabIndex={hidden ? -1 : undefined}
+    >
+      <span className="ticker-tape-symbol">{ticker}</span>
+      <span key={priceFlash.tickId} className={`num ${priceFlash.direction ? `flash-${priceFlash.direction}` : ''}`}>
+        {last != null ? fmtPrice(last) : '—'}
+      </span>
+      <span className={`num ${colorClassForSign(changePct)}`}>{changePct != null ? fmtPct(changePct) : ''}</span>
+    </button>
+  );
 }
 
 export default function TickerTape({ apiKey, onOpenTicker }) {
@@ -96,19 +118,14 @@ export default function TickerTape({ apiKey, onOpenTicker }) {
         {[0, 1].map((dup) => (
           <div className="ticker-tape-row" key={dup} aria-hidden={dup === 1 || undefined}>
             {rows.map(({ ticker, last, changePct }) => (
-              <button
-                type="button"
+              <TickerTapeItem
                 key={`${dup}-${ticker}`}
-                className="ticker-tape-item"
-                onClick={() => onOpenTicker?.(ticker)}
-                tabIndex={dup === 1 ? -1 : undefined}
-              >
-                <span className="ticker-tape-symbol">{ticker}</span>
-                <span className="num">{last != null ? fmtPrice(last) : '—'}</span>
-                <span className={`num ${colorClassForSign(changePct)}`}>
-                  {changePct != null ? fmtPct(changePct) : ''}
-                </span>
-              </button>
+                ticker={ticker}
+                last={last}
+                changePct={changePct}
+                hidden={dup === 1}
+                onOpenTicker={onOpenTicker}
+              />
             ))}
           </div>
         ))}

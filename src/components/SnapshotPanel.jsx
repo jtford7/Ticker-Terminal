@@ -1,5 +1,6 @@
 import Panel from './Panel.jsx';
 import KVRow from './KVRow.jsx';
+import { useFlashOnChange } from '../lib/useFlashOnChange.js';
 import { pick, KEYS, metricRoot } from '../lib/metrics.js';
 import {
   fmtPrice,
@@ -18,6 +19,7 @@ export default function SnapshotPanel({ quote, profile, metrics, latestVolume, l
   const week52High = pick(m, KEYS.week52High);
   const week52Low = pick(m, KEYS.week52Low);
   const avgVolume10D = pick(m, KEYS.avgVolume10D);
+  const priceFlash = useFlashOnChange(quote?.c);
 
   return (
     <Panel title="SNAPSHOT" loading={loading} areaClass="area-snapshot">
@@ -27,7 +29,10 @@ export default function SnapshotPanel({ quote, profile, metrics, latestVolume, l
         <>
           <div className="kv-row">
             <span className="kv-label">Last</span>
-            <span className={`kv-value num-lg ${colorClassForSign(quote?.dp)}`}>
+            <span
+              key={priceFlash.tickId}
+              className={`kv-value num-lg ${colorClassForSign(quote?.dp)} ${priceFlash.direction ? `flash-${priceFlash.direction}` : ''}`}
+            >
               {fmtPrice(quote?.c) ?? <span className="na">— n/a</span>}
             </span>
           </div>

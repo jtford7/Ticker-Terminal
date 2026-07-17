@@ -120,6 +120,13 @@ standing free tier, just a short trial for new accounts.
   capped exponential backoff if the socket drops.
 - Needs the same Finnhub API key as everything else in the app — no extra signup, no cost. If no
   key is set, the tape shows a collapsed placeholder instead of attempting to connect.
+- The Terminal tab's loaded ticker also gets live pricing over this same shared WebSocket
+  (`src/lib/useLiveQuote.js`) — the Header and Snapshot panel's price both flash green/red
+  (`useFlashOnChange.js`) on every tick, and a small "● LIVE" badge shows next to the price
+  whenever the socket is actually delivering trades.
+- A market session badge (`src/components/MarketSessionBadge.jsx`) next to the ticker input shows
+  PRE-MARKET / OPEN / AFTER-HOURS / CLOSED based on US Eastern time and standard NYSE/NASDAQ hours
+  — doesn't account for market holidays, so it'll read OPEN on a holiday during regular hours.
 
 ## Composite Score
 

@@ -1,5 +1,7 @@
 import { fmtPct, fmtPrice, colorClassForSign, fmtClock, isNum } from '../lib/format.js';
+import { useFlashOnChange } from '../lib/useFlashOnChange.js';
 import AddToListButton from './AddToListButton.jsx';
+import MarketSessionBadge from './MarketSessionBadge.jsx';
 
 function sanitizeTicker(raw) {
   return raw.toUpperCase().replace(/[^A-Z0-9.]/g, '');
@@ -32,6 +34,7 @@ export default function Header({
   const changePct = quote?.dp;
   const exchange = profile?.exchange || 'US EQUITY';
   const name = profile?.name;
+  const priceFlash = useFlashOnChange(price);
 
   return (
     <header className="topbar">
@@ -51,6 +54,7 @@ export default function Header({
             Load
           </button>
         </form>
+        <MarketSessionBadge />
         <span className="spacer" />
         <button
           type="button"
@@ -73,7 +77,12 @@ export default function Header({
             <span className="cursor-blink">▮</span>
           ) : (
             <>
-              <span className="quote-price num">{fmtPrice(price) ?? <span className="na">— n/a</span>}</span>
+              <span
+                key={priceFlash.tickId}
+                className={`quote-price num ${priceFlash.direction ? `flash-${priceFlash.direction}` : ''}`}
+              >
+                {fmtPrice(price) ?? <span className="na">— n/a</span>}
+              </span>
               <span className={`num ${colorClassForSign(changePct)}`}>
                 {isNum(change) ? `${change >= 0 ? '+' : ''}${change.toFixed(2)} ` : ''}
                 {fmtPct(changePct) ?? <span className="na">n/a</span>}
