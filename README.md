@@ -68,6 +68,29 @@ standing free tier, just a short trial for new accounts.
   client-side from the Yahoo candle proxy. The trend verdict is informational only — the app never
   renders buy/sell instructions.
 
+## Price chart
+
+- The Terminal tab's "Price Chart" panel renders daily candlesticks via
+  [`lightweight-charts`](https://github.com/tradingview/lightweight-charts) (free, MIT-licensed),
+  using the same Yahoo candle data already fetched for Technicals — no extra network call, no live
+  data required. Informational only, same as the rest of the Terminal tab.
+
+## Ticker tape
+
+- A scrolling bar of ~50 large-cap tickers (`src/data/top50.js`, a manually curated point-in-time
+  snapshot — exact ranking doesn't matter for a tape, just that the names are reliably large caps)
+  runs across the top of every tab. Click a ticker to open it in the Terminal tab; the ▾ button in
+  the top-right minimizes it to a thin strip, persisted to `localStorage`
+  (`tt_ticker_tape_collapsed`) so it stays collapsed across reloads.
+- Prices update over Finnhub's **free-tier WebSocket** (`src/lib/finnhubSocket.js`) — genuinely
+  real-time trade data, unlike the ~15min-delayed REST `/quote` endpoint used elsewhere in the app.
+  The free tier caps out at 50 concurrent symbols, which is why the tape is sized to exactly that;
+  the previous close needed to compute % change is seeded once per symbol over the existing
+  rate-limited REST path, then the live price ticks in over the socket from there. Reconnects with
+  capped exponential backoff if the socket drops.
+- Needs the same Finnhub API key as everything else in the app — no extra signup, no cost. If no
+  key is set, the tape shows a collapsed placeholder instead of attempting to connect.
+
 ## Composite Score
 
 - Below the header, a full-width panel blends four heuristic sub-scores (0-100) into a single

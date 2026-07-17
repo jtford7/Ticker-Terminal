@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import Header from './components/Header.jsx';
+import TickerTape from './components/TickerTape.jsx';
 import ApiKeyModal from './components/ApiKeyModal.jsx';
+import ChartPanel from './components/ChartPanel.jsx';
 import SnapshotPanel from './components/SnapshotPanel.jsx';
 import FundamentalsPanel from './components/FundamentalsPanel.jsx';
 import ValuationPanel from './components/ValuationPanel.jsx';
@@ -20,7 +22,7 @@ import { getMacroSnapshot } from './lib/fred.js';
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 
-const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'earnings', 'news'];
+const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news'];
 
 function emptyState(value) {
   return PANEL_KEYS.reduce((acc, k) => ({ ...acc, [k]: value }), {});
@@ -136,10 +138,13 @@ export default function App() {
           const tech = computeTechnicals(candles, spy);
           setLatestVolume(candles.volumes?.[candles.volumes.length - 1] ?? null);
           patchData('technicals', tech);
+          patchData('candles', candles);
         } catch {
           patchError('technicals', true);
+          patchError('candles', true);
         } finally {
           patchLoading('technicals', false);
+          patchLoading('candles', false);
         }
       })(),
     ];
@@ -195,6 +200,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <TickerTape apiKey={apiKey} onOpenTicker={openTicker} />
       <Header
         inputValue={inputValue}
         onInputChange={setInputValue}
@@ -245,6 +251,7 @@ export default function App() {
         <div className={`terminal-grid ${loadedSymbol ? '' : 'no-symbol'}`}>
           {loadedSymbol ? (
             <>
+              <ChartPanel candles={data.candles} loading={loading.candles} error={errors.candles} />
               <SnapshotPanel
                 quote={data.quote}
                 profile={data.profile}
