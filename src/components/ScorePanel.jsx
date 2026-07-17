@@ -35,36 +35,37 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
   return (
     <Panel title="COMPOSITE SCORE" loading={loading} areaClass="area-score">
       <div className="score-strip">
-        <div className="score-grade-box">
-          <span className="kv-label">Overall Grade</span>
-          <span className={`score-grade ${gradeColorClass(grade?.letter)}`} title="weighted blend of the four scores below">
-            {grade?.letter ?? <span className="na">n/a</span>}
-          </span>
-          {grade?.score != null && <span className="muted num">{Math.round(grade.score)}/100</span>}
-        </div>
+        <div className="score-main-row">
+          <div className="score-grade-box">
+            <span className="kv-label">Overall Grade</span>
+            <span className={`score-grade ${gradeColorClass(grade?.letter)}`} title="weighted blend of the four scores below">
+              {grade?.letter ?? <span className="na">n/a</span>}
+            </span>
+            {grade?.score != null && <span className="muted num">{Math.round(grade.score)}/100</span>}
+          </div>
 
-        <div className="score-tiles">
-          <ScoreTile
-            label={`Quality (${Math.round(GRADE_WEIGHTS.quality * 100)}%)`}
-            score={quality?.score}
-          />
-          <ScoreTile
-            label={`Value (${Math.round(GRADE_WEIGHTS.value * 100)}%)`}
-            score={value?.score}
-          />
-          <ScoreTile
-            label={`Momentum (${Math.round(GRADE_WEIGHTS.momentum * 100)}%)`}
-            score={momentum?.score}
-          />
-          <ScoreTile
-            label={`Macro (${Math.round(GRADE_WEIGHTS.macro * 100)}%)`}
-            score={macro?.score}
-            sublabel={macro?.regime}
-            na={!fredKeySet}
-          />
-        </div>
+          <div className="score-tiles">
+            <ScoreTile
+              label={`Quality (${Math.round(GRADE_WEIGHTS.quality * 100)}%)`}
+              score={quality?.score}
+            />
+            <ScoreTile
+              label={`Value (${Math.round(GRADE_WEIGHTS.value * 100)}%)`}
+              score={value?.score}
+            />
+            <ScoreTile
+              label={`Momentum (${Math.round(GRADE_WEIGHTS.momentum * 100)}%)`}
+              score={momentum?.score}
+            />
+            <ScoreTile
+              label={`Macro (${Math.round(GRADE_WEIGHTS.macro * 100)}%)`}
+              score={macro?.score}
+              sublabel={macro?.regime}
+              na={!fredKeySet}
+            />
+          </div>
 
-        <div className="score-breakdown">
+          <div className="score-breakdown">
           <div>
             <span className="cyan sub-header">QUALITY INPUTS</span>
             <InputRow label="Rev Growth" value={fmtPct(quality?.inputs?.revenueGrowth)} title="score = clamp(growth×2 + 50)" />
@@ -134,6 +135,7 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
             ) : (
               <p className="footnote">Set a free FRED API key (gear icon) to include the macro regime in the grade.</p>
             )}
+          </div>
           </div>
         </div>
 

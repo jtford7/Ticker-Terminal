@@ -19,6 +19,7 @@ import { getQuote, getProfile, getMetrics, getEarningsCalendar, getCompanyNews }
 import { getCandles } from './lib/candles.js';
 import { computeTechnicals } from './lib/technicals.js';
 import { getMacroSnapshot } from './lib/fred.js';
+import { useLiveQuote } from './lib/useLiveQuote.js';
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 
@@ -153,26 +154,22 @@ export default function App() {
     setDataAge(new Date());
   }
 
-  // Auto-refresh: re-fetches just the quote (bypassing the 5-minute cache)
-  // every 45s while a ticker is loaded and the Terminal tab is visible, so
-  // price/change update without a manual reload. Paused off-tab to avoid
-  // burning API calls on data the user isn't looking at. Finnhub's free
-  // tier quotes are themselves delayed (~15min is standard for free-tier
-  // US equity data) -- this makes the display live, not the underlying feed.
-  useEffect(() => {
-    if (!loadedSymbol || !apiKey || activeTab !== 'terminal') return;
-    const interval = setInterval(() => {
-      getQuote(loadedSymbol, apiKey, { bypassCache: true })
-        .then((d) => {
-          patchData('quote', d);
-          setDataAge(new Date());
-        })
-        .catch(() => {
-          /* leave the last known quote showing rather than clearing it */
-        });
-    }, 45_000);
-    return () => clearInterval(interval);
-  }, [loadedSymbol, apiKey, activeTab]);
+  // Live price for whatever's loaded in the Terminal tab, over the same
+  // shared Finnhub WebSocket the ticker tape uses (src/lib/liveQuotes.js) --
+  // genuinely real-time trades, replacing the REST-polling approach this
+  // used before. `dataAge` intentionally isn't touched by live ticks; it
+  // still reflects when the rest of the panel data (fundamentals etc.) was
+  // last fetched, while the price itself gets its own "live" indicator.
+  const liveQuote = useLiveQuote(apiKey, loadedSymbol);
+  const displayQuote =
+    data.quote && liveQuote
+      ? {
+          ...data.quote,
+          c: liveQuote.price,
+          d: data.quote.pc != null ? liveQuote.price - data.quote.pc : data.quote.d,
+          dp: data.quote.pc ? ((liveQuote.price - data.quote.pc) / data.quote.pc) * 100 : data.quote.dp,
+        }
+      : data.quote;
 
   function openTicker(ticker) {
     setInputValue(ticker);
@@ -206,7 +203,8 @@ export default function App() {
         onInputChange={setInputValue}
         onSubmit={loadTicker}
         loadedSymbol={loadedSymbol}
-        quote={data.quote}
+        quote={displayQuote}
+        live={Boolean(liveQuote)}
         profile={data.profile}
         dataAge={dataAge}
         headerLoading={loading.quote}
@@ -253,7 +251,7 @@ export default function App() {
             <>
               <ChartPanel candles={data.candles} loading={loading.candles} error={errors.candles} />
               <SnapshotPanel
-                quote={data.quote}
+                quote={displayQuote}
                 profile={data.profile}
                 metrics={data.metrics}
                 latestVolume={latestVolume}

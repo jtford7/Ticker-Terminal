@@ -77,15 +77,19 @@ standing free tier, just a short trial for new accounts.
 
 ## Ticker tape
 
-- A scrolling bar of ~50 large-cap tickers (`src/data/top50.js`, a manually curated point-in-time
+- A scrolling bar of 49 large-cap tickers (`src/data/top50.js`, a manually curated point-in-time
   snapshot — exact ranking doesn't matter for a tape, just that the names are reliably large caps)
   runs across the top of every tab. Click a ticker to open it in the Terminal tab; the ▾ button in
   the top-right minimizes it to a thin strip, persisted to `localStorage`
   (`tt_ticker_tape_collapsed`) so it stays collapsed across reloads.
-- Prices update over Finnhub's **free-tier WebSocket** (`src/lib/finnhubSocket.js`) — genuinely
+- Prices update over Finnhub's **free-tier WebSocket** (`src/lib/liveQuotes.js`) — genuinely
   real-time trade data, unlike the ~15min-delayed REST `/quote` endpoint used elsewhere in the app.
-  The free tier caps out at 50 concurrent symbols, which is why the tape is sized to exactly that;
-  the previous close needed to compute % change is seeded once per symbol over the existing
+  The free tier caps out at 50 concurrent symbols; the tape is sized to 49, reserving one slot for
+  whatever ticker is loaded in the Terminal tab (see below) so the combined subscription count
+  never exceeds the cap. `liveQuotes.js` shares one WebSocket connection and refcounts per-symbol
+  subscriptions across every caller — if the Terminal's loaded ticker is also on the tape (e.g.
+  AAPL), they share a single underlying Finnhub subscription rather than double-counting. The
+  previous close needed to compute % change is seeded once per symbol over the existing
   rate-limited REST path, then the live price ticks in over the socket from there. Reconnects with
   capped exponential backoff if the socket drops.
 - Needs the same Finnhub API key as everything else in the app — no extra signup, no cost. If no
@@ -98,7 +102,9 @@ standing free tier, just a short trial for new accounts.
   **Value** (P/E and P/S vs their own 5Y average, PEG, P/FCF), **Momentum** (trend verdict, RS vs
   SPY, position vs 50D/200D MAs), and **Macro** (Fed funds rate trend, CPI vs the ~2% target,
   unemployment trend, 10Y-2Y yield curve — market-wide, not stock-specific, and only shown if a
-  FRED key is set).
+  FRED key is set). The grade, the four sub-score tiles, and their input breakdowns sit in one row
+  (wrapping only on narrow viewports) rather than the breakdown stacking below as its own
+  full-width block — keeps the panel shorter so the Price Chart underneath sits higher on the page.
 - Every score is a documented linear formula, shown on hover (see `src/lib/scoring.js` and
   `src/lib/macroScore.js`) — these are judgment-call heuristics built from data already in the
   app, not a validated quantitative model. Missing inputs (e.g. a company with no 5Y valuation
@@ -156,10 +162,11 @@ Browsing/bulk-add controls live here instead of cluttering the Screener toolbar:
 - **Trends**: shows each watchlist ticker's current grade vs. its previous one, with the score
   delta and an ▲/▼ direction. Grade history is recorded client-side (`tt_grade_history_v1`) once
   per ticker per day — either from a manual Screener scan, or from the background scan below.
-- "Real-time": the Terminal tab auto-refreshes the loaded ticker's quote every 45 seconds
-  (bypassing the normal 5-minute cache) so the price updates without a manual reload. This makes
-  the *display* live — the underlying Finnhub free-tier quote data is itself delayed (~15 minutes
-  is standard for free U.S. equity data); true tick-by-tick real-time would need a paid feed.
+- "Real-time": the Terminal tab's price is now genuinely real-time, not just display-refreshed —
+  see "Ticker tape" above for how (`src/lib/liveQuotes.js`, the same shared free-tier Finnhub
+  WebSocket). A green "● LIVE" badge appears next to the price once the first trade tick arrives;
+  until then (or if the loaded ticker never trades, or the WebSocket can't connect) it shows the
+  last REST-fetched quote instead, same as before.
 
 ## Background scan (GitHub Actions)
 

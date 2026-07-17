@@ -11,6 +11,7 @@ export default function Header({
   onSubmit,
   loadedSymbol,
   quote,
+  live,
   profile,
   dataAge,
   headerLoading,
@@ -77,6 +78,11 @@ export default function Header({
                 {isNum(change) ? `${change >= 0 ? '+' : ''}${change.toFixed(2)} ` : ''}
                 {fmtPct(changePct) ?? <span className="na">n/a</span>}
               </span>
+              {live && (
+                <span className="live-badge green" title="Streaming real-time trades over Finnhub's free WebSocket">
+                  ● LIVE
+                </span>
+              )}
             </>
           )}
           {dataAge && <span className="data-age">as of {fmtClock(dataAge)}</span>}

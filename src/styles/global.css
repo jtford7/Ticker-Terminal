@@ -353,6 +353,29 @@ select {
   font-size: 11px;
 }
 
+.live-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  animation: live-pulse 2s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-badge {
+    animation: none;
+  }
+}
+
 /* ---------- modal ---------- */
 
 .modal-overlay {
@@ -634,6 +657,12 @@ tbody tr:hover {
 
 .score-strip {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.score-main-row {
+  display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 24px;
@@ -658,9 +687,8 @@ tbody tr:hover {
 .score-tiles {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
-  flex: 1;
-  min-width: 260px;
+  gap: 16px;
+  min-width: 220px;
 }
 
 .score-tile {
@@ -684,12 +712,13 @@ tbody tr:hover {
 }
 
 .score-breakdown {
-  flex-basis: 100%;
+  flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
+  grid-template-columns: repeat(2, minmax(150px, 1fr));
+  gap: 8px 20px;
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+  min-width: 320px;
 }
 
 .sub-header {
