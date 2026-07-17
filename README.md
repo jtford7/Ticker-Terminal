@@ -68,6 +68,32 @@ standing free tier, just a short trial for new accounts.
   client-side from the Yahoo candle proxy. The trend verdict is informational only — the app never
   renders buy/sell instructions.
 
+## SEC EDGAR fallback (Free Cash Flow / Capex Intensity)
+
+- Finnhub's free tier usually doesn't include raw Free Cash Flow or Capex figures (they're gated
+  behind Finnhub's paid Fundamentals add-on) — the Fundamentals panel's "Free Cash Flow" and
+  "Capex Intensity" rows fall back to [SEC EDGAR's](https://www.sec.gov/edgar) free, unlimited,
+  no-key-needed `companyfacts` API when Finnhub doesn't have them, labeled "(FYxxxx, SEC)" to make
+  clear it's a different source and period than Finnhub's usual TTM figures.
+- This is the most recent **annual** (10-K) figure, not a trailing-twelve-month one. Cash flow
+  statement facts in quarterly 10-Q filings are typically reported as fiscal-year-to-date
+  cumulative totals rather than standalone-quarter amounts, so deriving a true TTM by combining
+  quarters would need real period-arithmetic (subtracting cumulative Q3 − cumulative Q2, etc.) —
+  skipped in favor of a correct annual figure over a TTM that's easy to get subtly wrong.
+- `server/server.js`'s `/api/edgar/facts` route resolves ticker → CIK (from SEC's published
+  `company_tickers.json`, cached in memory for 24h) then pulls the company's full XBRL facts and
+  extracts just the three tags needed (operating cash flow, capex, revenue, each with a couple of
+  fallback tag names for filers that use slightly different XBRL taxonomy), so the client never
+  has to download SEC's full (often multi-MB) per-company facts payload. Also cached 24h
+  server-side, since annual filings don't change intraday.
+- Only covers US SEC filers — foreign-primary-listed names (ADRs) and non-SEC-registered
+  companies won't have a CIK, and those rows just stay "n/a" same as any other missing-data case.
+- SEC's fair-access policy asks for a descriptive `User-Agent` identifying the requester. Set the
+  optional `SEC_EDGAR_CONTACT` environment variable (e.g. `Your Name your@email.com`) to identify
+  yourself per their guidance; the default is a non-deceptive but anonymous string, which works
+  fine for this app's light, cached request volume but isn't as considerate as providing real
+  contact info.
+
 ## Price chart
 
 - The Terminal tab's "Price Chart" panel renders daily candlesticks via

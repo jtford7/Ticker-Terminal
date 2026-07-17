@@ -152,6 +152,112 @@ app.get('/api/price-cache', async (req, res) => {
   }
 });
 
+// SEC EDGAR: free, unlimited, no API key -- but requires a descriptive
+// User-Agent (SEC's fair-access policy) and doesn't send CORS headers, so
+// this proxies it server-side the same way /api/candles proxies Yahoo.
+// Set SEC_EDGAR_CONTACT (e.g. "Your Name your@email.com") to identify
+// yourself per SEC's guidance; the default below is non-deceptive but
+// anonymous, which SEC's automated access tolerates for light, cached use.
+const EDGAR_USER_AGENT = process.env.SEC_EDGAR_CONTACT
+  ? `TickerTerminal/1.0 (${process.env.SEC_EDGAR_CONTACT})`
+  : 'TickerTerminal/1.0 (personal research tool, no contact configured)';
+
+const EDGAR_TAG_CANDIDATES = {
+  operatingCashFlow: ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],
+  capex: ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'],
+  revenue: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax'],
+};
+
+const CIK_MAP_TTL_MS = 24 * 60 * 60 * 1000;
+const EDGAR_FACTS_TTL_MS = 24 * 60 * 60 * 1000;
+let cikMapCache = null; // { value: Map<ticker, cik10>, storedAt }
+const edgarFactsCache = new Map(); // ticker -> { value, storedAt }
+
+async function getCikMap() {
+  if (cikMapCache && Date.now() - cikMapCache.storedAt < CIK_MAP_TTL_MS) {
+    return cikMapCache.value;
+  }
+  const res = await fetch('https://www.sec.gov/files/company_tickers.json', {
+    headers: { 'User-Agent': EDGAR_USER_AGENT },
+  });
+  if (!res.ok) throw new Error(`cik_map_http_${res.status}`);
+  const json = await res.json();
+  const map = new Map();
+  for (const entry of Object.values(json)) {
+    if (entry?.ticker && entry?.cik_str != null) {
+      map.set(String(entry.ticker).toUpperCase(), String(entry.cik_str).padStart(10, '0'));
+    }
+  }
+  cikMapCache = { value: map, storedAt: Date.now() };
+  return map;
+}
+
+// Picks the most recent standalone-annual (10-K, ~365-day duration) value
+// for the first tag (in priority order) that has one. Quarterly 10-Q cash
+// flow facts are typically YTD-cumulative, not standalone-quarter, so this
+// deliberately only looks at 10-Ks rather than trying to derive a TTM from
+// quarters -- annual, clearly labeled as such, beats a wrong TTM.
+function pickAnnualFact(facts, tagCandidates) {
+  for (const tag of tagCandidates) {
+    const entries = facts?.['us-gaap']?.[tag]?.units?.USD;
+    if (!Array.isArray(entries)) continue;
+    const annual = entries
+      .filter((e) => e.form === '10-K' && e.start && e.end)
+      .filter((e) => {
+        const days = (new Date(e.end) - new Date(e.start)) / (1000 * 60 * 60 * 24);
+        return days > 350 && days < 380;
+      })
+      .sort((a, b) => new Date(b.end) - new Date(a.end));
+    if (annual.length > 0) {
+      return { val: annual[0].val, end: annual[0].end, fy: annual[0].fy };
+    }
+  }
+  return null;
+}
+
+app.get('/api/edgar/facts', async (req, res) => {
+  const ticker = String(req.query.ticker || '').toUpperCase();
+  if (!SYMBOL_RE.test(ticker)) {
+    return res.status(400).json({ error: 'invalid_symbol' });
+  }
+
+  const cached = edgarFactsCache.get(ticker);
+  if (cached && Date.now() - cached.storedAt < EDGAR_FACTS_TTL_MS) {
+    return res.json(cached.value);
+  }
+
+  try {
+    const cikMap = await getCikMap();
+    const cik = cikMap.get(ticker);
+    if (!cik) {
+      const result = { ticker, error: 'not_a_sec_filer' };
+      edgarFactsCache.set(ticker, { value: result, storedAt: Date.now() });
+      return res.json(result);
+    }
+
+    const upstream = await fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, {
+      headers: { 'User-Agent': EDGAR_USER_AGENT },
+    });
+    if (!upstream.ok) {
+      return res.status(502).json({ error: 'upstream_error', status: upstream.status });
+    }
+    const facts = await upstream.json();
+
+    const result = {
+      ticker,
+      cik,
+      operatingCashFlow: pickAnnualFact(facts.facts, EDGAR_TAG_CANDIDATES.operatingCashFlow),
+      capex: pickAnnualFact(facts.facts, EDGAR_TAG_CANDIDATES.capex),
+      revenue: pickAnnualFact(facts.facts, EDGAR_TAG_CANDIDATES.revenue),
+    };
+    edgarFactsCache.set(ticker, { value: result, storedAt: Date.now() });
+    res.set('Cache-Control', 'no-store');
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({ error: 'proxy_failure', message: String(err?.message || err) });
+  }
+});
+
 // Static hosting for the built client (production).
 const distDir = path.join(__dirname, '..', 'dist');
 app.use(express.static(distDir));

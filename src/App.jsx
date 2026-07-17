@@ -20,10 +20,11 @@ import { getCandles } from './lib/candles.js';
 import { computeTechnicals } from './lib/technicals.js';
 import { getMacroSnapshot } from './lib/fred.js';
 import { useLiveQuote } from './lib/useLiveQuote.js';
+import { getEdgarFundamentals } from './lib/edgar.js';
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 
-const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news'];
+const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news', 'edgar'];
 
 function emptyState(value) {
   return PANEL_KEYS.reduce((acc, k) => ({ ...acc, [k]: value }), {});
@@ -130,6 +131,15 @@ export default function App() {
         .then((d) => patchData('news', d))
         .catch(() => patchError('news', true))
         .finally(() => patchLoading('news', false)),
+
+      // SEC EDGAR needs no API key, but only gets fetched alongside everything
+      // else here (behind the Finnhub-key gate above) since it's a
+      // supplement to Finnhub's data, not a standalone path -- see
+      // src/lib/edgar.js for why these are annual (10-K) figures, not TTM.
+      getEdgarFundamentals(symbol)
+        .then((d) => patchData('edgar', d))
+        .catch(() => patchError('edgar', true))
+        .finally(() => patchLoading('edgar', false)),
 
       (async () => {
         try {
@@ -258,7 +268,12 @@ export default function App() {
                 loading={loading.quote || loading.profile || loading.metrics}
                 error={errors.quote || errors.profile || errors.metrics}
               />
-              <FundamentalsPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
+              <FundamentalsPanel
+                metrics={data.metrics}
+                edgar={data.edgar}
+                loading={loading.metrics}
+                error={errors.metrics}
+              />
               <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
               <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
               <CatalystsPanel
