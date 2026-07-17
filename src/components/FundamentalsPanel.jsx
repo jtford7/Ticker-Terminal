@@ -1,7 +1,7 @@
 import Panel from './Panel.jsx';
 import KVRow from './KVRow.jsx';
 import { pick, KEYS, metricRoot } from '../lib/metrics.js';
-import { computeEdgarFundamentals } from '../lib/edgar.js';
+import { computeEdgarFundamentals, fmtFiscalPeriodEnd } from '../lib/edgar.js';
 import { fmtPct, fmtLargeNumber, colorClassForSign } from '../lib/format.js';
 
 export default function FundamentalsPanel({ metrics, edgar, loading, error }) {
@@ -25,7 +25,8 @@ export default function FundamentalsPanel({ metrics, edgar, loading, error }) {
   const fcfIsEdgar = fcfFinnhub == null && edgarFundamentals.fcf != null;
   const capexIntensity = capexIntensityFinnhub ?? edgarFundamentals.capexIntensity;
   const capexIntensityIsEdgar = capexIntensityFinnhub == null && edgarFundamentals.capexIntensity != null;
-  const edgarYear = edgarFundamentals.fiscalYearEnd?.slice(0, 4);
+  const edgarYear = edgarFundamentals.fiscalYear;
+  const edgarPeriodEnd = fmtFiscalPeriodEnd(edgarFundamentals.fiscalYearEnd);
 
   return (
     <Panel title="FUNDAMENTALS" loading={loading} areaClass="area-fundamentals">
@@ -43,20 +44,24 @@ export default function FundamentalsPanel({ metrics, edgar, loading, error }) {
           <KVRow label="Operating Margin" value={fmtPct(operatingMargin)} title="operating income / revenue" />
           <KVRow label="Net Margin" value={fmtPct(netMargin)} title="net income / revenue" />
           <KVRow
-            label={fcfIsEdgar ? `Free Cash Flow (FY${edgarYear ?? ''}, SEC)` : 'Free Cash Flow'}
+            label={fcfIsEdgar ? `Free Cash Flow (FY${edgarYear ?? '?'}, SEC)` : 'Free Cash Flow'}
             value={fcf != null ? `$${fmtLargeNumber(fcf)}` : null}
             title={
               fcfIsEdgar
-                ? 'operating cash flow − capex, most recent 10-K (SEC EDGAR) -- Finnhub free tier doesn\'t include this'
+                ? `operating cash flow − capex, most recent 10-K (SEC EDGAR)${
+                    edgarPeriodEnd ? ` -- fiscal year ended ${edgarPeriodEnd}` : ''
+                  } -- annual, not TTM; Finnhub free tier doesn't include this figure at all`
                 : 'operating cash flow − capex'
             }
           />
           <KVRow
-            label={capexIntensityIsEdgar ? `Capex Intensity (FY${edgarYear ?? ''}, SEC)` : 'Capex Intensity'}
+            label={capexIntensityIsEdgar ? `Capex Intensity (FY${edgarYear ?? '?'}, SEC)` : 'Capex Intensity'}
             value={fmtPct(capexIntensity)}
             title={
               capexIntensityIsEdgar
-                ? 'capex / revenue, most recent 10-K (SEC EDGAR) -- Finnhub free tier doesn\'t include this'
+                ? `capex / revenue, most recent 10-K (SEC EDGAR)${
+                    edgarPeriodEnd ? ` -- fiscal year ended ${edgarPeriodEnd}` : ''
+                  } -- annual, not TTM; Finnhub free tier doesn't include this figure at all`
                 : 'capex / revenue'
             }
           />

@@ -33,5 +33,18 @@ export function computeEdgarFundamentals(edgar) {
   const fcf = ocf != null && capex != null ? ocf - capex : null;
   const capexIntensity = capex != null && revenue ? (capex / revenue) * 100 : null;
   const fiscalYearEnd = edgar?.operatingCashFlow?.end ?? edgar?.capex?.end ?? null;
-  return { fcf, capexIntensity, fiscalYearEnd };
+  // SEC's own fiscal-year label (e.g. "FY2025") -- not necessarily the same
+  // as fiscalYearEnd's calendar year for companies whose fiscal year doesn't
+  // end in December (Apple's FY2025 ends September 2025, for example).
+  const fiscalYear = edgar?.operatingCashFlow?.fy ?? edgar?.capex?.fy ?? null;
+  return { fcf, capexIntensity, fiscalYearEnd, fiscalYear };
+}
+
+// "Sep 2025" from an ISO date string, for labeling exactly which period an
+// annual SEC figure covers (fiscal year end dates vary by company).
+export function fmtFiscalPeriodEnd(isoDateStr) {
+  if (!isoDateStr) return null;
+  const d = new Date(isoDateStr);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
