@@ -126,8 +126,7 @@ select {
     'chart chart chart'
     'snapshot fundamentals valuation'
     'technicals technicals catalysts'
-    'peers peers peers'
-    'portfolio portfolio portfolio';
+    'peers peers peers';
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -144,27 +143,11 @@ select {
       'valuation'
       'technicals'
       'catalysts'
-      'peers'
-      'portfolio';
+      'peers';
   }
 }
 
-.terminal-grid.no-symbol {
-  grid-template-areas:
-    'intro intro intro'
-    'portfolio portfolio portfolio';
-}
-
-@media (max-width: 900px) {
-  .terminal-grid.no-symbol {
-    grid-template-areas:
-      'intro'
-      'portfolio';
-  }
-}
-
-.area-intro {
-  grid-area: intro;
+.area-intro-standalone {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -191,9 +174,6 @@ select {
 }
 .area-catalysts {
   grid-area: catalysts;
-}
-.area-portfolio {
-  grid-area: portfolio;
 }
 
 /* ---------- panel ---------- */
@@ -545,6 +525,7 @@ tbody tr:hover {
 
 .portfolio-toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
@@ -754,6 +735,7 @@ th.sortable:hover {
   display: flex;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
+  overflow-x: auto;
 }
 
 .tab-button {
@@ -767,6 +749,8 @@ th.sortable:hover {
   letter-spacing: 0.06em;
   font-size: 12px;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tab-button:hover {
@@ -940,4 +924,42 @@ th.sortable:hover {
 .wire-scroll {
   max-height: 220px;
   overflow-y: auto;
+}
+
+/* ---------- recently viewed ---------- */
+
+.recently-viewed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.recently-viewed-label {
+  font-size: 11px;
+  margin-right: 2px;
+}
+
+.recently-viewed-chip {
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.recently-viewed-chip.active {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+/* ---------- compare ---------- */
+
+.compare-col-ticker {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.compare-col-ticker:hover {
+  color: var(--amber);
 }

@@ -126,8 +126,9 @@ standing free tier, just a short trial for new accounts.
 - Press `/` from anywhere (except while already typing in a field) to jump focus to the ticker
   input — the input is blurred right after a successful Load specifically so this and the next
   shortcut work immediately afterward, without needing to click away first.
-- Press `1`-`4` to switch tabs (Terminal / Lists / Screener / Trends), same guard against hijacking
-  actual typing.
+- Press `1`-`6` to switch tabs (Terminal / Lists / Screener / Trends / Portfolio / Compare), same
+  guard against hijacking actual typing. On narrow viewports the tab bar itself scrolls
+  horizontally rather than wrapping, so all six stay reachable without breaking the page layout.
 
 ## Market Wire
 
@@ -303,9 +304,26 @@ rate of `#N/A` cells from thin/newly-listed names, no signs of throttling.
 
 ## Portfolio
 
-- Manual entry only (shares, calls, puts). Persisted to `localStorage` under `tt_portfolio_v1`.
+- Its own tab (previously embedded at the bottom of the Terminal tab). Manual entry only (shares,
+  calls, puts). Persisted to `localStorage` under `tt_portfolio_v1`.
 - Click a row to edit inline; delete asks for confirmation first.
 - Export / Import JSON buttons make the data portable.
 - Option rows show the underlying's live price for reference; live option marks are out of scope
   for v1, so option P&L cells read "underlying ref" and are excluded from the portfolio totals.
   Breakeven and days-to-expiration are shown per option row.
+
+## Recently viewed
+
+- A row of clickable ticker chips at the top of the Terminal tab (`src/lib/recentlyViewed.js`,
+  `localStorage` under `tt_recently_viewed_v1`) — the last 10 tickers you've loaded, most recent
+  first, deduped (re-viewing one moves it to the front instead of appearing twice). The currently
+  loaded ticker is highlighted amber. Click any chip to jump straight back to it.
+
+## Compare
+
+- A dedicated tab for side-by-side comparison of up to 5 tickers (`src/lib/compareList.js`,
+  `localStorage` under `tt_compare_tickers_v1`) — Price, Chg %, Market Cap, Grade,
+  Quality/Value/Momentum, P/E, P/S, PEG, Rev Growth, Net Margin, and ROE, one column per ticker.
+  Add tickers from the Compare tab's own input, or use the "+ Compare" button next to any loaded
+  ticker in the Terminal header for a one-click add. Click a column's ticker to open it in the
+  Terminal tab; click ✕ to remove it from the comparison.

@@ -11,6 +11,8 @@ import TechnicalsPanel from './components/TechnicalsPanel.jsx';
 import CatalystsPanel from './components/CatalystsPanel.jsx';
 import PortfolioPanel from './components/PortfolioPanel.jsx';
 import PeerComparisonPanel from './components/PeerComparisonPanel.jsx';
+import ComparePanel from './components/ComparePanel.jsx';
+import RecentlyViewedStrip from './components/RecentlyViewedStrip.jsx';
 import ScorePanel from './components/ScorePanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
@@ -24,6 +26,7 @@ import { getMacroSnapshot } from './lib/fred.js';
 import { useLiveQuote } from './lib/useLiveQuote.js';
 import { getEdgarFundamentals } from './lib/edgar.js';
 import { findPeers } from './lib/peers.js';
+import { recordRecentlyViewed, loadRecentlyViewed } from './lib/recentlyViewed.js';
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 
@@ -34,6 +37,8 @@ const TABS = [
   ['lists', 'Lists'],
   ['screener', 'Screener'],
   ['trends', 'Trends'],
+  ['portfolio', 'Portfolio'],
+  ['compare', 'Compare'],
 ];
 
 function isTypingTarget(el) {
@@ -53,6 +58,7 @@ export default function App() {
   const [inputValue, setInputValue] = useState('');
   const [loadedSymbol, setLoadedSymbol] = useState('');
   const [dataAge, setDataAge] = useState(null);
+  const [recentlyViewed, setRecentlyViewed] = useState(() => loadRecentlyViewed());
   const tickerInputRef = useRef(null);
 
   const [data, setData] = useState(emptyState(null));
@@ -108,6 +114,7 @@ export default function App() {
 
     setActiveTab('terminal');
     setLoadedSymbol(symbol);
+    setRecentlyViewed(recordRecentlyViewed(symbol));
     setDataAge(null);
     setData(emptyState(null));
     setErrors(emptyState(false));
@@ -225,7 +232,7 @@ export default function App() {
       : data.quote;
 
   // Keyboard-first navigation: "/" jumps to the ticker input from anywhere
-  // (common web-app convention), 1-4 switch tabs -- both ignored while
+  // (common web-app convention), 1-N switch tabs -- both ignored while
   // already typing in a field so this doesn't hijack normal input.
   useEffect(() => {
     function handleKeyDown(e) {
@@ -236,8 +243,10 @@ export default function App() {
         tickerInputRef.current?.select();
         return;
       }
-      const index = ['1', '2', '3', '4'].indexOf(e.key);
-      if (index !== -1) setActiveTab(TABS[index][0]);
+      const digit = Number(e.key);
+      if (Number.isInteger(digit) && digit >= 1 && digit <= TABS.length) {
+        setActiveTab(TABS[digit - 1][0]);
+      }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -303,6 +312,7 @@ export default function App() {
           so an in-progress Screener scan survives switching tabs instead of
           being silently orphaned mid-scan. */}
       <div style={{ display: activeTab === 'terminal' ? 'block' : 'none' }}>
+        <RecentlyViewedStrip tickers={recentlyViewed} current={loadedSymbol} onOpenTicker={openTicker} />
         <MarketWirePanel apiKey={apiKey} />
 
         {loadedSymbol && (
@@ -317,41 +327,38 @@ export default function App() {
           />
         )}
 
-        <div className={`terminal-grid ${loadedSymbol ? '' : 'no-symbol'}`}>
-          {loadedSymbol ? (
-            <>
-              <ChartPanel candles={data.candles} loading={loading.candles} error={errors.candles} />
-              <SnapshotPanel
-                quote={displayQuote}
-                profile={data.profile}
-                metrics={data.metrics}
-                latestVolume={latestVolume}
-                loading={loading.quote || loading.profile || loading.metrics}
-                error={errors.quote || errors.profile || errors.metrics}
-              />
-              <FundamentalsPanel
-                metrics={data.metrics}
-                edgar={data.edgar}
-                loading={loading.metrics}
-                error={errors.metrics}
-              />
-              <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
-              <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
-              <CatalystsPanel
-                earnings={data.earnings}
-                news={data.news}
-                loading={loading.earnings || loading.news}
-                error={errors.earnings && errors.news}
-              />
-              <PeerComparisonPanel peers={data.peers} loading={loading.peers} onOpenTicker={openTicker} />
-            </>
-          ) : (
-            <div className="panel area-intro">
-              <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
-            </div>
-          )}
-          <PortfolioPanel apiKey={apiKey} />
-        </div>
+        {loadedSymbol ? (
+          <div className="terminal-grid">
+            <ChartPanel candles={data.candles} loading={loading.candles} error={errors.candles} />
+            <SnapshotPanel
+              quote={displayQuote}
+              profile={data.profile}
+              metrics={data.metrics}
+              latestVolume={latestVolume}
+              loading={loading.quote || loading.profile || loading.metrics}
+              error={errors.quote || errors.profile || errors.metrics}
+            />
+            <FundamentalsPanel
+              metrics={data.metrics}
+              edgar={data.edgar}
+              loading={loading.metrics}
+              error={errors.metrics}
+            />
+            <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
+            <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
+            <CatalystsPanel
+              earnings={data.earnings}
+              news={data.news}
+              loading={loading.earnings || loading.news}
+              error={errors.earnings && errors.news}
+            />
+            <PeerComparisonPanel peers={data.peers} loading={loading.peers} onOpenTicker={openTicker} />
+          </div>
+        ) : (
+          <div className="panel area-intro-standalone">
+            <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
+          </div>
+        )}
       </div>
 
       <div style={{ display: activeTab === 'lists' ? 'block' : 'none' }}>
@@ -370,6 +377,20 @@ export default function App() {
 
       <div style={{ display: activeTab === 'trends' ? 'block' : 'none' }}>
         <TrendsPanel onOpenTicker={openTicker} />
+      </div>
+
+      <div style={{ display: activeTab === 'portfolio' ? 'block' : 'none' }}>
+        <PortfolioPanel apiKey={apiKey} />
+      </div>
+
+      <div style={{ display: activeTab === 'compare' ? 'block' : 'none' }}>
+        <ComparePanel
+          apiKey={apiKey}
+          fredKey={fredKey}
+          macroScore={macroScore}
+          onOpenTicker={openTicker}
+          active={activeTab === 'compare'}
+        />
       </div>
 
       {settingsOpen && (

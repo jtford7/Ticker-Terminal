@@ -1,6 +1,7 @@
 import { fmtPct, fmtPrice, colorClassForSign, fmtClock, isNum } from '../lib/format.js';
 import { useFlashOnChange } from '../lib/useFlashOnChange.js';
 import AddToListButton from './AddToListButton.jsx';
+import AddToCompareButton from './AddToCompareButton.jsx';
 import MarketSessionBadge from './MarketSessionBadge.jsx';
 
 function sanitizeTicker(raw) {
@@ -105,6 +106,7 @@ export default function Header({
           )}
           {dataAge && <span className="data-age">as of {fmtClock(dataAge)}</span>}
           <span className="spacer" />
+          <AddToCompareButton ticker={loadedSymbol} />
           <AddToListButton ticker={loadedSymbol} />
         </div>
       )}
