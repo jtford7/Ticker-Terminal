@@ -313,7 +313,6 @@ export default function App() {
           being silently orphaned mid-scan. */}
       <div style={{ display: activeTab === 'terminal' ? 'block' : 'none' }}>
         <RecentlyViewedStrip tickers={recentlyViewed} current={loadedSymbol} onOpenTicker={openTicker} />
-        <MarketWirePanel apiKey={apiKey} />
 
         {loadedSymbol && (
           <ScorePanel
@@ -359,6 +358,8 @@ export default function App() {
             <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
           </div>
         )}
+
+        <MarketWirePanel apiKey={apiKey} />
       </div>
 
       <div style={{ display: activeTab === 'lists' ? 'block' : 'none' }}>

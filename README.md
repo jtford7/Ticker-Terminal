@@ -132,10 +132,13 @@ standing free tier, just a short trial for new accounts.
 
 ## Market Wire
 
-- A small always-visible panel at the top of the Terminal tab (`src/components/MarketWirePanel.jsx`)
+- A small always-visible panel at the bottom of the Terminal tab (`src/components/MarketWirePanel.jsx`)
   showing general market headlines (Finnhub's `/news?category=general`, not ticker-specific — see
-  `CatalystsPanel` for the per-ticker news list). Refreshes every 5 minutes on its own timer, visible
-  even before you've loaded a ticker, unlike everything else in the Terminal tab.
+  `CatalystsPanel` for the per-ticker news list). Refreshes every 5 minutes on its own timer, and
+  renders even before you've loaded a ticker (below the "enter a ticker" prompt), unlike everything
+  else in the Terminal tab. Deliberately at the bottom rather than the top -- ambient market news
+  is useful to have around, but shouldn't be the first thing between you and the ticker data you
+  actually opened the tab to see.
 
 ## Ticker tape
 
