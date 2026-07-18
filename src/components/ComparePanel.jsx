@@ -5,7 +5,7 @@ import { getCandles } from '../lib/candles.js';
 import { computeTechnicals } from '../lib/technicals.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from '../lib/scoring.js';
 import { loadCompareTickers, saveCompareTickers, MAX_COMPARE } from '../lib/compareList.js';
-import { gradeColorClass, scoreColorClass } from '../lib/gradeDisplay.js';
+import { gradeColorClass, scoreColorClass, computeSignal, signalColorClass } from '../lib/gradeDisplay.js';
 import { fmtPrice, fmtPct, fmtMarketCapFromMillions, colorClassForSign } from '../lib/format.js';
 
 const ROWS = [
@@ -13,6 +13,12 @@ const ROWS = [
   { label: 'Chg %', get: (r) => fmtPct(r.quote?.dp), cls: (r) => colorClassForSign(r.quote?.dp) },
   { label: 'Market Cap', get: (r) => fmtMarketCapFromMillions(r.profile?.marketCapitalization) },
   { label: 'Grade', get: (r) => r.grade?.letter, cls: (r) => gradeColorClass(r.grade?.letter), bold: true },
+  {
+    label: 'Signal',
+    get: (r) => computeSignal(r.grade?.letter),
+    cls: (r) => signalColorClass(computeSignal(r.grade?.letter)),
+    bold: true,
+  },
   { label: 'Quality', get: (r) => (r.quality?.score != null ? Math.round(r.quality.score) : null), cls: (r) => scoreColorClass(r.quality?.score) },
   { label: 'Value', get: (r) => (r.value?.score != null ? Math.round(r.value.score) : null), cls: (r) => scoreColorClass(r.value?.score) },
   { label: 'Momentum', get: (r) => (r.momentum?.score != null ? Math.round(r.momentum.score) : null), cls: (r) => scoreColorClass(r.momentum?.score) },
@@ -175,7 +181,9 @@ export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker
       )}
       <p className="footnote">
         Compare up to {MAX_COMPARE} tickers side by side. Click a ticker's column header to open it in
-        the Terminal tab. Grade/Quality/Value/Momentum use the same Composite Score as the Terminal tab.
+        the Terminal tab. Grade/Quality/Value/Momentum use the same Composite Score as the Terminal tab. Signal is
+        that Grade relabeled (A+/A → BUY, B/C → HOLD, D/F → SELL) — not a separate model. Informational only, not a
+        trade recommendation.
       </p>
     </Panel>
   );

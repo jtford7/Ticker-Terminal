@@ -27,6 +27,19 @@ function pctReturn(closes, tradingDaysAgo) {
   return ((now - past) / past) * 100;
 }
 
+// Annualized price CAGR over whatever span of candles was fetched (2y, see
+// App.jsx) -- uses the actual first/last timestamp gap rather than assuming
+// exactly 2.0 years, since real calendar coverage varies slightly.
+function computeCagr(timestamps, closes) {
+  if (closes.length < 2) return null;
+  const startClose = closes[0];
+  const endClose = closes[closes.length - 1];
+  if (!startClose || startClose <= 0) return null;
+  const years = (timestamps[timestamps.length - 1] - timestamps[0]) / (365.25 * 24 * 60 * 60);
+  if (years <= 0) return null;
+  return (Math.pow(endClose / startClose, 1 / years) - 1) * 100;
+}
+
 function atr14(highs, lows, closes) {
   if (closes.length < 15) return null;
   const trueRanges = [];
@@ -66,6 +79,7 @@ export function computeTechnicals(candlesRaw, spyCandlesRaw) {
 
   const atrAbs = atr14(s.h, s.l, s.c);
   const atrPct = atrAbs != null ? (atrAbs / lastClose) * 100 : null;
+  const cagr = computeCagr(s.t, s.c);
 
   const lookback = Math.min(s.h.length, 252);
   const high52w = lookback > 0 ? Math.max(...s.h.slice(-lookback)) : null;
@@ -107,6 +121,7 @@ export function computeTechnicals(candlesRaw, spyCandlesRaw) {
     ret3m,
     ret6m,
     ret12m,
+    cagr,
     rsVsSpy,
     atrPct,
     high52w,

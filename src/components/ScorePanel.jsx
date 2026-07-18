@@ -1,6 +1,6 @@
 import Panel from './Panel.jsx';
 import { GRADE_WEIGHTS } from '../lib/scoring.js';
-import { scoreColorClass, gradeColorClass } from '../lib/gradeDisplay.js';
+import { scoreColorClass, gradeColorClass, computeSignal, signalColorClass } from '../lib/gradeDisplay.js';
 import { fmtPct, fmtNum } from '../lib/format.js';
 
 function ScoreTile({ label, score, sublabel, na }) {
@@ -42,6 +42,14 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
               {grade?.letter ?? <span className="na">n/a</span>}
             </span>
             {grade?.score != null && <span className="muted num">{Math.round(grade.score)}/100</span>}
+            {grade?.letter && (
+              <span
+                className={`score-signal ${signalColorClass(computeSignal(grade.letter))}`}
+                title="Grade relabeled: A+/A → BUY, B/C → HOLD, D/F → SELL. Not a separate model or recommendation -- informational only."
+              >
+                {computeSignal(grade.letter)}
+              </span>
+            )}
           </div>
 
           <div className="score-tiles">
@@ -143,7 +151,9 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
           Heuristic scoring across data already in this app, not a validated model — weights: Quality{' '}
           {Math.round(GRADE_WEIGHTS.quality * 100)}% · Value {Math.round(GRADE_WEIGHTS.value * 100)}% · Momentum{' '}
           {Math.round(GRADE_WEIGHTS.momentum * 100)}% · Macro {Math.round(GRADE_WEIGHTS.macro * 100)}%. Missing
-          inputs are excluded and the rest re-weighted. Informational only — not a trade recommendation.
+          inputs are excluded and the rest re-weighted. The BUY/HOLD/SELL signal is that same Grade relabeled
+          (A+/A → BUY, B/C → HOLD, D/F → SELL) — it is not a separate model, and carries the same limitations as the
+          Grade itself. Informational only — not a trade recommendation, and not financial advice.
         </p>
       </div>
     </Panel>

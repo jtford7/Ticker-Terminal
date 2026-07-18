@@ -94,6 +94,30 @@ standing free tier, just a short trial for new accounts.
   fine for this app's light, cached request volume but isn't as considerate as providing real
   contact info.
 
+## Additional fundamentals, valuation & analyst data
+
+- **Fundamentals**: EPS (TTM), Revenue/Share (TTM), Current Ratio, Quick Ratio, and Interest
+  Coverage (EBIT / interest expense — colored red below 1x, since that means earnings don't cover
+  interest payments) round out the existing revenue growth/margins/ROE/debt-equity rows.
+- **Valuation**: P/B (price-to-book) sits alongside the existing P/E, P/S, PEG, P/FCF, EV/EBITDA.
+- **Technicals**: CAGR — annualized price growth over the ~2y candle window this app already
+  fetches (`computeCagr()` in `src/lib/technicals.js`, using the real first/last timestamp gap, not
+  an assumed exactly-2.0-year span). This is price CAGR, not a revenue/earnings CAGR — no API used
+  here provides multi-year revenue/EPS history to compute that version.
+- **Catalysts** gained two new sections:
+  - **Analyst Consensus**: Strong Buy/Buy/Hold/Sell/Strong Sell counts from Finnhub's
+    `/stock/recommendation` endpoint — third-party sell-side estimates, not this app's own analysis.
+  - **Price Target**: mean target, low-high range, and upside/downside vs. the current price from
+    Finnhub's `/stock/price-target` endpoint.
+- All of these follow the same defensive pattern as every other field in this app: Finnhub's free
+  tier doesn't guarantee any particular field or endpoint is included (this previously turned out
+  to gate FCF/Capex behind a paid add-on entirely — see the SEC EDGAR section above), so each one
+  tries a list of candidate field names (`src/lib/metrics.js`'s `KEYS`/`pick()`) or, for the two new
+  endpoints, simply renders "n/a" if Finnhub returns an empty array/object rather than data.
+- Not included, because no API used in this app provides them as structured data: **market share**,
+  **brand strength/IP**, and **industry trends**. These would need a specialized market-research or
+  NLP-on-filings data provider, which is out of scope for a free-tier-only app.
+
 ## Price chart
 
 - The Terminal tab's "Price Chart" panel renders daily candlesticks via
@@ -183,8 +207,13 @@ standing free tier, just a short trial for new accounts.
   history, or no FRED key) are excluded and the remaining ones re-weighted rather than failing.
 - A negative P/E, P/FCF, EV/EBITDA, or EPS growth rate makes the corresponding figure "NM" (not
   meaningful) rather than a misleading ratio — same principle applied in the Valuation panel.
-- Informational only, same as the Technicals trend verdict — it never renders buy/sell
-  instructions.
+- Next to the Overall Grade sits a **Signal** (BUY/HOLD/SELL) — the same letter grade relabeled
+  (A+/A → BUY, B/C → HOLD, D/F → SELL; `computeSignal()` in `src/lib/gradeDisplay.js`). It is not a
+  separate model or additional analysis, just the existing grade under a different label, and it
+  inherits every limitation of the heuristic score above it (missing inputs, unvalidated weights,
+  no macro key = incomplete grade, etc). It also appears as a row in the Compare tab and a column
+  in the Screener, both derived from the same per-ticker grade. Informational only — not a trade
+  recommendation, not financial advice, and not a substitute for your own research.
 
 ## Screener &amp; Trends tabs
 

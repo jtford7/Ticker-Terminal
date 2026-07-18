@@ -8,7 +8,7 @@ import { getCandles } from '../lib/candles.js';
 import { computeTechnicals } from '../lib/technicals.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from '../lib/scoring.js';
 import { recordSnapshot, computeMover } from '../lib/gradeHistory.js';
-import { GRADE_RANK, scoreColorClass, gradeColorClass } from '../lib/gradeDisplay.js';
+import { GRADE_RANK, scoreColorClass, gradeColorClass, computeSignal, signalColorClass } from '../lib/gradeDisplay.js';
 import {
   loadWatchlist,
   saveWatchlist,
@@ -495,6 +495,9 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                   <th className="right sortable" onClick={() => handleSort('grade')}>
                     Grade {sortKey === 'grade' ? (sortDir === 1 ? '▲' : '▼') : ''}
                   </th>
+                  <th className="right" title="Grade relabeled: A+/A -> BUY, B/C -> HOLD, D/F -> SELL. Not a separate model.">
+                    Signal
+                  </th>
                   <th className="right sortable" onClick={() => handleSort('trend')}>
                     Trend {sortKey === 'trend' ? (sortDir === 1 ? '▲' : '▼') : ''}
                   </th>
@@ -532,6 +535,9 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                         title={r.scannedAt ? `scanned ${fmtDateTime(r.scannedAt)}${isStale(ticker) ? ' (stale)' : ''}` : undefined}
                       >
                         {r.error ? <span className="na">err</span> : r.grade?.letter ?? <span className="na">n/a</span>}
+                      </td>
+                      <td className={`right ${signalColorClass(computeSignal(r.grade?.letter))}`} style={{ fontWeight: 700 }}>
+                        {r.error ? <span className="na">err</span> : computeSignal(r.grade?.letter) ?? <span className="na">n/a</span>}
                       </td>
                       <td className="right">
                         <TrendArrow direction={mover.direction} />
@@ -580,7 +586,9 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
         large watchlist may take a while — but results are saved to this browser as they come in, so they survive a
         page reload or switching tabs, and "Scan Watchlist" only re-fetches tickers that are new or scanned more than
         24h ago (hover a Grade cell to see when it was last scanned). Use "Rescan All" to force a fresh pull on
-        everything. Grades use the same Composite Score as the Terminal tab. "Analyze" pulls a custom list (built in
+        everything. Grades use the same Composite Score as the Terminal tab. Signal is that Grade relabeled (A+/A →
+        BUY, B/C → HOLD, D/F → SELL) — not a separate model, and informational only, not a trade recommendation.
+        "Analyze" pulls a custom list (built in
         the <strong>Lists</strong> tab) into the watchlist and immediately scans whatever's new or stale in it; the
         "Any List" filter next to Market Cap/Grade narrows the table below to just one custom list's tickers without
         removing the rest of your watchlist. To add a single S&amp;P 500 sector or one of the broader-coverage

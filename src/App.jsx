@@ -19,7 +19,15 @@ import ListsPanel from './components/ListsPanel.jsx';
 import TrendsPanel from './components/TrendsPanel.jsx';
 import { getApiKey, setApiKey as persistApiKey } from './lib/apiKey.js';
 import { getFredKey, setFredKey as persistFredKey } from './lib/fredKey.js';
-import { getQuote, getProfile, getMetrics, getEarningsCalendar, getCompanyNews } from './lib/finnhub.js';
+import {
+  getQuote,
+  getProfile,
+  getMetrics,
+  getEarningsCalendar,
+  getCompanyNews,
+  getRecommendationTrends,
+  getPriceTarget,
+} from './lib/finnhub.js';
 import { getCandles } from './lib/candles.js';
 import { computeTechnicals } from './lib/technicals.js';
 import { getMacroSnapshot } from './lib/fred.js';
@@ -30,7 +38,19 @@ import { recordRecentlyViewed, loadRecentlyViewed } from './lib/recentlyViewed.j
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 
-const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news', 'edgar', 'peers'];
+const PANEL_KEYS = [
+  'quote',
+  'profile',
+  'metrics',
+  'technicals',
+  'candles',
+  'earnings',
+  'news',
+  'edgar',
+  'peers',
+  'recommendation',
+  'priceTarget',
+];
 
 const TABS = [
   ['terminal', 'Terminal'],
@@ -153,6 +173,16 @@ export default function App() {
         .then((d) => patchData('news', d))
         .catch(() => patchError('news', true))
         .finally(() => patchLoading('news', false)),
+
+      getRecommendationTrends(symbol, apiKey)
+        .then((d) => patchData('recommendation', d))
+        .catch(() => patchError('recommendation', true))
+        .finally(() => patchLoading('recommendation', false)),
+
+      getPriceTarget(symbol, apiKey)
+        .then((d) => patchData('priceTarget', d))
+        .catch(() => patchError('priceTarget', true))
+        .finally(() => patchLoading('priceTarget', false)),
 
       // SEC EDGAR needs no API key, but only gets fetched alongside everything
       // else here (behind the Finnhub-key gate above) since it's a
@@ -348,6 +378,9 @@ export default function App() {
             <CatalystsPanel
               earnings={data.earnings}
               news={data.news}
+              recommendation={data.recommendation}
+              priceTarget={data.priceTarget}
+              price={displayQuote?.c}
               loading={loading.earnings || loading.news}
               error={errors.earnings && errors.news}
             />

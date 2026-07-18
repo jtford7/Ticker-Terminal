@@ -670,6 +670,15 @@ tbody tr:hover {
   line-height: 1;
 }
 
+.score-signal {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+
 .score-tiles {
   display: flex;
   flex-wrap: wrap;

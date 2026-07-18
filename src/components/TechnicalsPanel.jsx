@@ -73,6 +73,12 @@ export default function TechnicalsPanel({ technicals, loading, error }) {
           </div>
 
           <KVRow
+            label="CAGR"
+            value={fmtPct(t?.cagr)}
+            colorClass={colorClassForSign(t?.cagr)}
+            title="annualized price growth over the ~2y candle history this app fetches -- price CAGR, not revenue/earnings CAGR"
+          />
+          <KVRow
             label="RS vs SPY (3M)"
             value={fmtPct(t?.rsVsSpy)}
             colorClass={colorClassForSign(t?.rsVsSpy)}

@@ -13,3 +13,21 @@ export function gradeColorClass(letter) {
   if (letter === 'C') return 'amber';
   return 'red';
 }
+
+// Collapses the letter grade this app already computes down to a
+// Buy/Hold/Sell label. Not a separate model or new analysis -- same
+// thresholds as gradeColorClass, just relabeled, so it can't disagree with
+// the Grade sitting right next to it.
+export function computeSignal(letter) {
+  if (!letter) return null;
+  if (letter === 'A+' || letter === 'A') return 'BUY';
+  if (letter === 'B' || letter === 'C') return 'HOLD';
+  return 'SELL';
+}
+
+export function signalColorClass(signal) {
+  if (signal === 'BUY') return 'green';
+  if (signal === 'HOLD') return 'amber';
+  if (signal === 'SELL') return 'red';
+  return 'muted';
+}

@@ -18,6 +18,7 @@ export default function ValuationPanel({ metrics, loading, error }) {
 
   const pe = pick(m, KEYS.pe);
   const ps = pick(m, KEYS.ps);
+  const pb = pick(m, KEYS.pb);
   const pfcf = pick(m, KEYS.pfcf);
   const evEbitda = pick(m, KEYS.evEbitda);
   const epsGrowth = pick(m, KEYS.epsGrowth);
@@ -45,6 +46,12 @@ export default function ValuationPanel({ metrics, loading, error }) {
             title="price / trailing 12M EPS — NM if net loss"
           />
           <KVRow label="P/S (TTM)" value={fmtRatio(ps)} title="price / trailing 12M sales per share" />
+          <KVRow
+            label="P/B"
+            value={isPositiveNum(pb) ? fmtRatio(pb) : null}
+            naText={notMeaningfulText(pb)}
+            title="price / book value per share — NM if book value negative"
+          />
           <KVRow
             label="P/FCF (TTM)"
             value={isPositiveNum(pfcf) ? fmtRatio(pfcf) : null}
