@@ -207,6 +207,20 @@ standing free tier, just a short trial for new accounts.
   history, or no FRED key) are excluded and the remaining ones re-weighted rather than failing.
 - A negative P/E, P/FCF, EV/EBITDA, or EPS growth rate makes the corresponding figure "NM" (not
   meaningful) rather than a misleading ratio — same principle applied in the Valuation panel.
+- **Value is a multiple-vs-its-own-history score, not a price-level score.** It compares each
+  ticker's current P/E and P/S to that same ticker's own trailing 5-year average — it says nothing
+  about where the price sits in its 52-week range. A stock at a 52-week low can still post a low
+  Value score if its earnings/sales multiple hasn't compressed as much as the price has, or if
+  GAAP earnings are temporarily depressed (e.g. by a heavy capex build-out), which inflates the P/E
+  even as the price falls. Negative P/FCF (same capex scenario) is excluded from the score rather
+  than treated as "infinitely cheap."
+- Each score tile shows an **"N/4 inputs" coverage note** — when a ticker is missing most of a
+  sub-score's inputs (e.g. Finnhub's free tier not returning the annual P/E/P/S history a ticker
+  needs for the Value comparison), the resulting score rests on very few data points and is flagged
+  as lower-confidence rather than presented with the same weight as a fully-populated score. Hover
+  the Value inputs in the breakdown to see each ticker's actual 5Y average and % vs. that average
+  (or "n/a" when Finnhub didn't return enough history to compute one) — same defensive
+  degrade-to-n/a pattern used everywhere else in the app, now surfaced instead of hidden.
 - Next to the Overall Grade sits a **Signal** (BUY/HOLD/SELL) — the same letter grade relabeled
   (A+/A → BUY, B/C → HOLD, D/F → SELL; `computeSignal()` in `src/lib/gradeDisplay.js`). It is not a
   separate model or additional analysis, just the existing grade under a different label, and it

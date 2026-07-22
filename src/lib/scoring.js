@@ -28,8 +28,12 @@ export function computeQualityScore(metrics) {
   const roeScore = roe != null ? clamp(roe * 2 + 30) : null;
   const debtEquityScore = debtEquity != null ? clamp(100 - debtEquity * 30) : null;
 
+  const subScores = [revenueGrowthScore, netMarginScore, roeScore, debtEquityScore];
+
   return {
-    score: average([revenueGrowthScore, netMarginScore, roeScore, debtEquityScore]),
+    score: average(subScores),
+    inputCount: subScores.filter((v) => v != null).length,
+    maxInputs: subScores.length,
     inputs: {
       revenueGrowth,
       revenueGrowthScore,
@@ -56,22 +60,48 @@ export function computeValueScore(metrics) {
   const peFlag = vsAvgFlag(pe, peAvg);
   const psFlag = vsAvgFlag(ps, psAvg);
 
-  // Cheaper vs. its own 5Y average scores higher; pricier scores lower.
+  // Cheaper vs. its own 5Y average scores higher; pricier scores lower. Note
+  // this measures the earnings/sales multiple against the stock's own
+  // history -- it is NOT a read on price level or 52-week range, and the two
+  // can diverge sharply (e.g. a name at a 52-week low on heavy growth capex
+  // crushing GAAP earnings can still screen "expensive" here if the multiple
+  // hasn't compressed as much as the price has).
   const peScore = peFlag ? clamp(50 - peFlag.diffPct) : null;
   const psScore = psFlag ? clamp(50 - psFlag.diffPct) : null;
   // PEG of ~1.0 is conventionally "fair value."
   const pegScore = peg != null ? clamp(100 - (peg - 1) * 40) : null;
-  // P/FCF of ~15x as a rough neutral band.
+  // P/FCF of ~15x as a rough neutral band. Deeply negative FCF (e.g. a
+  // company in a heavy capex build-out) makes the ratio meaningless rather
+  // than "infinitely cheap," so it's excluded, not scored as 0 or 100.
   const pfcfScore = pfcf > 0 ? clamp(100 - (pfcf - 15) * 3) : null;
 
+  const subScores = [peScore, psScore, pegScore, pfcfScore];
+  const inputCount = subScores.filter((v) => v != null).length;
+
   return {
-    score: average([peScore, psScore, pegScore, pfcfScore]),
-    inputs: { pe, peScore, ps, psScore, peg, pegScore, pfcf, pfcfScore },
+    score: average(subScores),
+    inputCount,
+    maxInputs: subScores.length,
+    inputs: {
+      pe,
+      peScore,
+      peAvg,
+      peDiffPct: peFlag?.diffPct ?? null,
+      ps,
+      psScore,
+      psAvg,
+      psDiffPct: psFlag?.diffPct ?? null,
+      peg,
+      pegScore,
+      epsGrowth,
+      pfcf,
+      pfcfScore,
+    },
   };
 }
 
 export function computeMomentumScore(technicals) {
-  if (!technicals) return { score: null, inputs: {} };
+  if (!technicals) return { score: null, inputCount: 0, maxInputs: 4, inputs: {} };
   const { trendVerdict, rsVsSpy, pctAboveMA50, pctAboveMA200 } = technicals;
 
   const trendScore =
@@ -80,8 +110,12 @@ export function computeMomentumScore(technicals) {
   const ma50Score = pctAboveMA50 != null ? clamp(50 + pctAboveMA50 * 3) : null;
   const ma200Score = pctAboveMA200 != null ? clamp(50 + pctAboveMA200 * 2) : null;
 
+  const subScores = [trendScore, rsScore, ma50Score, ma200Score];
+
   return {
-    score: average([trendScore, rsScore, ma50Score, ma200Score]),
+    score: average(subScores),
+    inputCount: subScores.filter((v) => v != null).length,
+    maxInputs: subScores.length,
     inputs: { trendVerdict, trendScore, rsVsSpy, rsScore, pctAboveMA50, ma50Score, pctAboveMA200, ma200Score },
   };
 }

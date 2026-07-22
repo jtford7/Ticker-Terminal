@@ -3,7 +3,8 @@ import { GRADE_WEIGHTS } from '../lib/scoring.js';
 import { scoreColorClass, gradeColorClass, computeSignal, signalColorClass } from '../lib/gradeDisplay.js';
 import { fmtPct, fmtNum } from '../lib/format.js';
 
-function ScoreTile({ label, score, sublabel, na }) {
+function ScoreTile({ label, score, sublabel, na, inputCount, maxInputs }) {
+  const lowConfidence = !na && inputCount != null && maxInputs != null && inputCount <= 1 && inputCount < maxInputs;
   return (
     <div className="score-tile">
       <span className="kv-label">{label}</span>
@@ -15,6 +16,18 @@ function ScoreTile({ label, score, sublabel, na }) {
         </span>
       )}
       {sublabel && <span className="score-tile-sub muted">{sublabel}</span>}
+      {!na && inputCount != null && maxInputs != null && (
+        <span
+          className={`score-tile-sub ${lowConfidence ? 'amber' : 'muted'}`}
+          title={
+            lowConfidence
+              ? `Only ${inputCount} of ${maxInputs} inputs available for this ticker -- treat this score as low-confidence, not a full read`
+              : `${inputCount} of ${maxInputs} inputs available`
+          }
+        >
+          {inputCount}/{maxInputs} inputs
+        </span>
+      )}
     </div>
   );
 }
@@ -56,14 +69,20 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
             <ScoreTile
               label={`Quality (${Math.round(GRADE_WEIGHTS.quality * 100)}%)`}
               score={quality?.score}
+              inputCount={quality?.inputCount}
+              maxInputs={quality?.maxInputs}
             />
             <ScoreTile
               label={`Value (${Math.round(GRADE_WEIGHTS.value * 100)}%)`}
               score={value?.score}
+              inputCount={value?.inputCount}
+              maxInputs={value?.maxInputs}
             />
             <ScoreTile
               label={`Momentum (${Math.round(GRADE_WEIGHTS.momentum * 100)}%)`}
               score={momentum?.score}
+              inputCount={momentum?.inputCount}
+              maxInputs={momentum?.maxInputs}
             />
             <ScoreTile
               label={`Macro (${Math.round(GRADE_WEIGHTS.macro * 100)}%)`}
@@ -87,14 +106,44 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
           </div>
           <div>
             <span className="cyan sub-header">VALUE INPUTS</span>
-            <InputRow label="P/E" value={value?.inputs?.pe != null ? `${value.inputs.pe.toFixed(1)}x` : null} title="score = clamp(50 − % vs 5Y avg)" />
-            <InputRow label="P/S" value={value?.inputs?.ps != null ? `${value.inputs.ps.toFixed(1)}x` : null} title="score = clamp(50 − % vs 5Y avg)" />
-            <InputRow label="PEG" value={value?.inputs?.peg != null ? value.inputs.peg.toFixed(2) : null} title="score = clamp(100 − (PEG−1)×40)" />
+            <InputRow
+              label="P/E"
+              value={
+                value?.inputs?.pe != null
+                  ? `${value.inputs.pe.toFixed(1)}x (5Y avg ${
+                      value.inputs.peAvg != null ? `${value.inputs.peAvg.toFixed(1)}x` : 'n/a'
+                    }${value.inputs.peDiffPct != null ? `, ${value.inputs.peDiffPct >= 0 ? '+' : ''}${value.inputs.peDiffPct.toFixed(0)}%` : ''})`
+                  : null
+              }
+              title="current multiple vs this ticker's own trailing 5Y average, NOT vs price level or 52-week range -- score = clamp(50 − % vs 5Y avg). 5Y avg 'n/a' means Finnhub's free tier didn't return enough annual history for this ticker, so P/E is excluded from the Value score entirely."
+            />
+            <InputRow
+              label="P/S"
+              value={
+                value?.inputs?.ps != null
+                  ? `${value.inputs.ps.toFixed(1)}x (5Y avg ${
+                      value.inputs.psAvg != null ? `${value.inputs.psAvg.toFixed(1)}x` : 'n/a'
+                    }${value.inputs.psDiffPct != null ? `, ${value.inputs.psDiffPct >= 0 ? '+' : ''}${value.inputs.psDiffPct.toFixed(0)}%` : ''})`
+                  : null
+              }
+              title="current multiple vs this ticker's own trailing 5Y average -- score = clamp(50 − % vs 5Y avg). 5Y avg 'n/a' means Finnhub's free tier didn't return enough annual history for this ticker, so P/S is excluded from the Value score entirely."
+            />
+            <InputRow
+              label="PEG"
+              value={value?.inputs?.peg != null ? value.inputs.peg.toFixed(2) : null}
+              title={`score = clamp(100 − (PEG−1)×40); PEG needs positive EPS growth${value?.inputs?.epsGrowth != null ? ` (currently ${value.inputs.epsGrowth.toFixed(1)}%)` : ' (unavailable for this ticker)'} -- a shrinking/negative growth rate makes PEG excluded rather than a misleading ratio`}
+            />
             <InputRow
               label="P/FCF"
               value={value?.inputs?.pfcf != null ? `${value.inputs.pfcf.toFixed(1)}x` : null}
-              title="score = clamp(100 − (P/FCF−15)×3)"
+              title="score = clamp(100 − (P/FCF−15)×3). Negative P/FCF (e.g. a heavy-capex build-out year) is excluded rather than scored as cheap/expensive."
             />
+            {value?.inputCount != null && value.inputCount < value.maxInputs && (
+              <p className="footnote" style={{ marginTop: 4, marginBottom: 0 }}>
+                Value score uses {value.inputCount} of {value.maxInputs} inputs for this ticker — treat it as
+                lower-confidence than a full read.
+              </p>
+            )}
           </div>
           <div>
             <span className="cyan sub-header">MOMENTUM INPUTS</span>
@@ -151,9 +200,14 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
           Heuristic scoring across data already in this app, not a validated model — weights: Quality{' '}
           {Math.round(GRADE_WEIGHTS.quality * 100)}% · Value {Math.round(GRADE_WEIGHTS.value * 100)}% · Momentum{' '}
           {Math.round(GRADE_WEIGHTS.momentum * 100)}% · Macro {Math.round(GRADE_WEIGHTS.macro * 100)}%. Missing
-          inputs are excluded and the rest re-weighted. The BUY/HOLD/SELL signal is that same Grade relabeled
-          (A+/A → BUY, B/C → HOLD, D/F → SELL) — it is not a separate model, and carries the same limitations as the
-          Grade itself. Informational only — not a trade recommendation, and not financial advice.
+          inputs are excluded and the rest re-weighted — an "N/4 inputs" note under a tile flags when a score is
+          resting on only one input and should be read with less confidence. <strong>Value measures earnings/sales
+          multiples against the stock's own 5-year average, not price level</strong> — a stock at a 52-week low can
+          still show a low Value score if its multiple hasn't compressed as much as its price has (or if GAAP
+          earnings are temporarily depressed by heavy capex, inflating the multiple). The BUY/HOLD/SELL signal is
+          that same Grade relabeled (A+/A → BUY, B/C → HOLD, D/F → SELL) — it is not a separate model, and carries
+          the same limitations as the Grade itself. Informational only — not a trade recommendation, and not
+          financial advice.
         </p>
       </div>
     </Panel>
