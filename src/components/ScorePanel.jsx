@@ -106,6 +106,9 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
           </div>
           <div>
             <span className="cyan sub-header">VALUE INPUTS</span>
+            <p className="footnote" style={{ marginTop: 0, marginBottom: 4 }}>
+              60% P/E &amp; P/S vs 5Y avg · 40% PEG &amp; P/FCF
+            </p>
             <InputRow
               label="P/E"
               value={
@@ -115,7 +118,7 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
                     }${value.inputs.peDiffPct != null ? `, ${value.inputs.peDiffPct >= 0 ? '+' : ''}${value.inputs.peDiffPct.toFixed(0)}%` : ''})`
                   : null
               }
-              title="current multiple vs this ticker's own trailing 5Y average, NOT vs price level or 52-week range -- score = clamp(50 − % vs 5Y avg). 5Y avg 'n/a' means Finnhub's free tier didn't return enough annual history for this ticker, so P/E is excluded from the Value score entirely."
+              title="current multiple vs this ticker's own trailing 5Y average, NOT vs price level or 52-week range -- part of the 60%-weighted 'multiple vs history' half of Value: score = clamp(50 − % vs 5Y avg). 5Y avg 'n/a' means Finnhub's free tier didn't return enough annual history for this ticker, so P/E is excluded from the Value score entirely."
             />
             <InputRow
               label="P/S"
@@ -126,17 +129,17 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
                     }${value.inputs.psDiffPct != null ? `, ${value.inputs.psDiffPct >= 0 ? '+' : ''}${value.inputs.psDiffPct.toFixed(0)}%` : ''})`
                   : null
               }
-              title="current multiple vs this ticker's own trailing 5Y average -- score = clamp(50 − % vs 5Y avg). 5Y avg 'n/a' means Finnhub's free tier didn't return enough annual history for this ticker, so P/S is excluded from the Value score entirely."
+              title="current multiple vs this ticker's own trailing 5Y average -- part of the 60%-weighted 'multiple vs history' half of Value: score = clamp(50 − % vs 5Y avg). 5Y avg 'n/a' means Finnhub's free tier didn't return enough annual history for this ticker, so P/S is excluded from the Value score entirely."
             />
             <InputRow
               label="PEG"
               value={value?.inputs?.peg != null ? value.inputs.peg.toFixed(2) : null}
-              title={`score = clamp(100 − (PEG−1)×40); PEG needs positive EPS growth${value?.inputs?.epsGrowth != null ? ` (currently ${value.inputs.epsGrowth.toFixed(1)}%)` : ' (unavailable for this ticker)'} -- a shrinking/negative growth rate makes PEG excluded rather than a misleading ratio`}
+              title={`part of the 40%-weighted 'growth/cash-adjusted' half of Value: score = clamp(100 − (PEG−1)×40); PEG needs positive EPS growth${value?.inputs?.epsGrowth != null ? ` (currently ${value.inputs.epsGrowth.toFixed(1)}%)` : ' (unavailable for this ticker)'} -- a shrinking/negative growth rate makes PEG excluded rather than a misleading ratio`}
             />
             <InputRow
               label="P/FCF"
               value={value?.inputs?.pfcf != null ? `${value.inputs.pfcf.toFixed(1)}x` : null}
-              title="score = clamp(100 − (P/FCF−15)×3). Negative P/FCF (e.g. a heavy-capex build-out year) is excluded rather than scored as cheap/expensive."
+              title="part of the 40%-weighted 'growth/cash-adjusted' half of Value: score = clamp(100 − (P/FCF−15)×3). Negative P/FCF (e.g. a heavy-capex build-out year) is excluded rather than scored as cheap/expensive."
             />
             {value?.inputCount != null && value.inputCount < value.maxInputs && (
               <p className="footnote" style={{ marginTop: 4, marginBottom: 0 }}>
@@ -204,7 +207,10 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
           resting on only one input and should be read with less confidence. <strong>Value measures earnings/sales
           multiples against the stock's own 5-year average, not price level</strong> — a stock at a 52-week low can
           still show a low Value score if its multiple hasn't compressed as much as its price has (or if GAAP
-          earnings are temporarily depressed by heavy capex, inflating the multiple). The BUY/HOLD/SELL signal is
+          earnings are temporarily depressed by heavy capex, inflating the multiple). Within Value, P/E and P/S vs
+          their 5Y average carry 60% of the weight and PEG/P/FCF carry 40% — PEG and P/FCF both react to the same
+          underlying earnings/cash-flow compression, so weighting them below the multiple-vs-history pair keeps one
+          story from being counted twice. The BUY/HOLD/SELL signal is
           that same Grade relabeled (A+/A → BUY, B/C → HOLD, D/F → SELL) — it is not a separate model, and carries
           the same limitations as the Grade itself. Informational only — not a trade recommendation, and not
           financial advice.

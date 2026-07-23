@@ -78,8 +78,28 @@ export function computeValueScore(metrics) {
   const subScores = [peScore, psScore, pegScore, pfcfScore];
   const inputCount = subScores.filter((v) => v != null).length;
 
+  // P/E and P/S (vs. this ticker's own 5Y average) get more weight than PEG
+  // and P/FCF. The latter two are correlated -- both get hit by the same
+  // underlying cause when a company's near-term earnings/cash flow are
+  // compressed (e.g. a heavy capex build-out), so weighting all four equally
+  // let that one story count twice and swamp the multiple-vs-history read.
+  // Missing inputs within a group are excluded and the group re-averaged;
+  // a fully-missing group is excluded and the other takes 100% weight, same
+  // renormalization pattern as computeOverallGrade below.
+  const multipleVsHistoryScore = average([peScore, psScore]);
+  const growthCashAdjustedScore = average([pegScore, pfcfScore]);
+  const weightedGroups = [
+    [multipleVsHistoryScore, 0.6],
+    [growthCashAdjustedScore, 0.4],
+  ].filter(([v]) => v != null);
+  const totalGroupWeight = weightedGroups.reduce((sum, [, w]) => sum + w, 0);
+  const score =
+    totalGroupWeight > 0
+      ? weightedGroups.reduce((sum, [v, w]) => sum + v * w, 0) / totalGroupWeight
+      : null;
+
   return {
-    score: average(subScores),
+    score,
     inputCount,
     maxInputs: subScores.length,
     inputs: {

@@ -195,7 +195,7 @@ standing free tier, just a short trial for new accounts.
 
 - Below the header, a full-width panel blends four heuristic sub-scores (0-100) into a single
   weighted letter grade (A+ to F): **Quality** (revenue growth, margins, ROE, debt/equity),
-  **Value** (P/E and P/S vs their own 5Y average, PEG, P/FCF), **Momentum** (trend verdict, RS vs
+  **Value** (60% P/E and P/S vs their own 5Y average, 40% PEG and P/FCF), **Momentum** (trend verdict, RS vs
   SPY, position vs 50D/200D MAs), and **Macro** (Fed funds rate trend, CPI vs the ~2% target,
   unemployment trend, 10Y-2Y yield curve — market-wide, not stock-specific, and only shown if a
   FRED key is set). The grade, the four sub-score tiles, and their input breakdowns sit in one row
@@ -214,6 +214,12 @@ standing free tier, just a short trial for new accounts.
   GAAP earnings are temporarily depressed (e.g. by a heavy capex build-out), which inflates the P/E
   even as the price falls. Negative P/FCF (same capex scenario) is excluded from the score rather
   than treated as "infinitely cheap."
+- Within Value, **P/E and P/S vs. 5Y average carry 60% of the weight; PEG and P/FCF carry 40%**
+  (`computeValueScore()` in `src/lib/scoring.js`) — not an equal four-way average. PEG and P/FCF
+  both react to the same underlying cause when near-term earnings/cash flow are compressed (e.g.
+  the same capex build-out), so weighting all four equally let that one story get counted twice and
+  swamp the multiple-vs-history read. A ticker missing either group falls back to 100% weight on
+  whichever group is available, same renormalization pattern used for the four top-level scores.
 - Each score tile shows an **"N/4 inputs" coverage note** — when a ticker is missing most of a
   sub-score's inputs (e.g. Finnhub's free tier not returning the annual P/E/P/S history a ticker
   needs for the Value comparison), the resulting score rests on very few data points and is flagged
