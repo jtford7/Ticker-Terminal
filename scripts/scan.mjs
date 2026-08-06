@@ -215,8 +215,14 @@ async function scanFull(apiKey, fredKey, baseUrl) {
           // Momentum sub-score just excludes this input -- not fatal.
         }
 
-        const quality = computeQualityScore(metrics);
-        const value = computeValueScore(metrics);
+        // Same sector-aware exclusions the browser applies (see
+        // src/lib/scoring.js) so background-computed grades can't disagree
+        // with a freshly-scanned one for the same ticker. Weights stay at
+        // defaults here -- per-user tuning lives in the browser, and this
+        // cache is shared by everyone who loads the app.
+        const sector = profile?.finnhubIndustry ?? null;
+        const quality = computeQualityScore(metrics, { sector });
+        const value = computeValueScore(metrics, { sector });
         const momentum = computeMomentumScore(technicals);
         const grade = computeOverallGrade({
           quality: quality.score,

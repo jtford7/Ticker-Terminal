@@ -37,6 +37,7 @@ import { findPeers } from './lib/peers.js';
 import { recordRecentlyViewed, loadRecentlyViewed } from './lib/recentlyViewed.js';
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
+import { loadScoreWeights, saveScoreWeights } from './lib/scoreWeights.js';
 
 const PANEL_KEYS = [
   'quote',
@@ -73,6 +74,7 @@ export default function App() {
   const [apiKey, setApiKeyState] = useState(() => getApiKey());
   const [fredKey, setFredKeyState] = useState(() => getFredKey());
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
+  const [scoreWeights, setScoreWeights] = useState(() => loadScoreWeights());
   const [activeTab, setActiveTab] = useState('terminal');
 
   const [inputValue, setInputValue] = useState('');
@@ -229,7 +231,7 @@ export default function App() {
         const settled = await Promise.allSettled(
           peerTickers.map(async (peerTicker) => {
             const metrics = await getMetrics(peerTicker, apiKey);
-            const value = computeValueScore(metrics);
+            const value = computeValueScore(metrics, { valueGroupWeights: scoreWeights.valueGroups });
             return { ticker: peerTicker, ...value.inputs, score: value.score };
           })
         );
@@ -287,24 +289,37 @@ export default function App() {
     loadTicker(ticker);
   }
 
-  function handleSaveApiKey(key, newFredKey) {
+  function handleSaveApiKey(key, newFredKey, newWeights) {
     persistApiKey(key);
     setApiKeyState(key);
     persistFredKey(newFredKey);
     setFredKeyState(newFredKey);
+    if (newWeights) {
+      saveScoreWeights(newWeights);
+      setScoreWeights(newWeights);
+    }
     setSettingsOpen(false);
   }
 
-  const qualityScore = computeQualityScore(data.metrics);
-  const valueScore = computeValueScore(data.metrics);
+  // Finnhub's own sector label for the loaded ticker, used to skip ratios
+  // that are structurally meaningless for financials (see scoring.js).
+  const loadedSector = data.profile?.finnhubIndustry ?? null;
+  const qualityScore = computeQualityScore(data.metrics, { sector: loadedSector });
+  const valueScore = computeValueScore(data.metrics, {
+    sector: loadedSector,
+    valueGroupWeights: scoreWeights.valueGroups,
+  });
   const momentumScore = computeMomentumScore(data.technicals);
   const macroScore = computeMacroScore(macroData);
-  const overallGrade = computeOverallGrade({
-    quality: qualityScore.score,
-    value: valueScore.score,
-    momentum: momentumScore.score,
-    macro: fredKey ? macroScore.score : null,
-  });
+  const overallGrade = computeOverallGrade(
+    {
+      quality: qualityScore.score,
+      value: valueScore.score,
+      momentum: momentumScore.score,
+      macro: fredKey ? macroScore.score : null,
+    },
+    scoreWeights.grade
+  );
 
   return (
     <div className="app">
@@ -353,6 +368,8 @@ export default function App() {
             grade={overallGrade}
             loading={loading.metrics || loading.technicals || macroLoading}
             fredKeySet={Boolean(fredKey) && !macroError}
+            weights={scoreWeights}
+            sector={loadedSector}
           />
         )}
 
@@ -406,6 +423,7 @@ export default function App() {
           macroScore={macroScore}
           onOpenTicker={openTicker}
           active={activeTab === 'screener'}
+          scoreWeights={scoreWeights}
         />
       </div>
 
@@ -424,6 +442,7 @@ export default function App() {
           macroScore={macroScore}
           onOpenTicker={openTicker}
           active={activeTab === 'compare'}
+          scoreWeights={scoreWeights}
         />
       </div>
 
@@ -431,6 +450,7 @@ export default function App() {
         <ApiKeyModal
           initialKey={apiKey}
           initialFredKey={fredKey}
+          initialWeights={scoreWeights}
           onSave={handleSaveApiKey}
           onClose={() => setSettingsOpen(false)}
         />

@@ -71,3 +71,45 @@ export function positionPnl(position, livePrice) {
 export function uniqueTickers(positions) {
   return [...new Set(positions.map((p) => p.ticker.toUpperCase()))];
 }
+
+// Concentration thresholds. These are conventional rules of thumb, not
+// derived from anything -- a single name over ~20% of a portfolio is
+// commonly flagged as concentrated, over ~35% as heavily so. Surfaced as a
+// warning rather than a prescription, since a deliberate concentrated bet
+// is a legitimate strategy and this app has no idea what the user intends.
+export const CONCENTRATION_WARN_PCT = 20;
+export const CONCENTRATION_HIGH_PCT = 35;
+
+/**
+ * Per-ticker share of total portfolio cost basis. Uses cost basis rather
+ * than market value so it still works for every position -- market value
+ * needs a live quote for each ticker, which may be missing/rate-limited,
+ * and a concentration read that silently drops unpriced rows would be
+ * worse than one measured consistently at cost.
+ *
+ * @returns {{ byTicker: Record<string, {cost:number, pct:number}>, total:number }}
+ */
+export function computeConcentration(positions) {
+  const byTicker = {};
+  let total = 0;
+  for (const p of positions) {
+    const cost = positionCostTotal(p);
+    if (cost == null) continue;
+    const t = p.ticker.toUpperCase();
+    byTicker[t] = { cost: (byTicker[t]?.cost || 0) + cost, pct: 0 };
+    total += cost;
+  }
+  if (total > 0) {
+    for (const t of Object.keys(byTicker)) {
+      byTicker[t].pct = (byTicker[t].cost / total) * 100;
+    }
+  }
+  return { byTicker, total };
+}
+
+export function concentrationClass(pct) {
+  if (pct == null) return '';
+  if (pct >= CONCENTRATION_HIGH_PCT) return 'red';
+  if (pct >= CONCENTRATION_WARN_PCT) return 'amber';
+  return '';
+}

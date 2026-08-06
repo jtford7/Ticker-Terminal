@@ -1,18 +1,61 @@
 import { useState } from 'react';
+import {
+  DEFAULT_GRADE_WEIGHTS,
+  DEFAULT_VALUE_GROUP_WEIGHTS,
+  loadScoreWeights,
+} from '../lib/scoreWeights.js';
 
-export default function ApiKeyModal({ initialKey, initialFredKey, onSave, onClose }) {
+const GRADE_FIELDS = [
+  ['quality', 'Quality'],
+  ['value', 'Value'],
+  ['momentum', 'Momentum'],
+  ['macro', 'Macro'],
+];
+
+function pctOf(w) {
+  return Math.round(w * 100);
+}
+
+export default function ApiKeyModal({ initialKey, initialFredKey, initialWeights, onSave, onClose }) {
   const [value, setValue] = useState(initialKey || '');
   const [fredValue, setFredValue] = useState(initialFredKey || '');
+  // Held as whole percents in the form -- easier to reason about than 0-1
+  // floats, and converted back on save.
+  const [gradePct, setGradePct] = useState(() => {
+    const w = initialWeights?.grade || loadScoreWeights().grade;
+    return Object.fromEntries(GRADE_FIELDS.map(([k]) => [k, pctOf(w[k])]));
+  });
+  const [multiplePct, setMultiplePct] = useState(() =>
+    pctOf((initialWeights?.valueGroups || loadScoreWeights().valueGroups).multipleVsHistory)
+  );
+
+  const gradeTotal = GRADE_FIELDS.reduce((sum, [k]) => sum + (Number(gradePct[k]) || 0), 0);
+
+  function resetWeights() {
+    setGradePct(Object.fromEntries(GRADE_FIELDS.map(([k]) => [k, pctOf(DEFAULT_GRADE_WEIGHTS[k])])));
+    setMultiplePct(pctOf(DEFAULT_VALUE_GROUP_WEIGHTS.multipleVsHistory));
+  }
 
   function handleSubmit(e) {
     e.preventDefault();
-    onSave(value.trim(), fredValue.trim());
+    // Normalize rather than reject a total that isn't exactly 100 -- the
+    // grade math re-weights by total anyway, so 30/30/30/30 just means
+    // "equal", not an error the user has to hand-fix.
+    const total = gradeTotal > 0 ? gradeTotal : 1;
+    const grade = Object.fromEntries(
+      GRADE_FIELDS.map(([k]) => [k, (Number(gradePct[k]) || 0) / total])
+    );
+    const mv = Math.min(100, Math.max(0, Number(multiplePct) || 0)) / 100;
+    onSave(value.trim(), fredValue.trim(), {
+      grade,
+      valueGroups: { multipleVsHistory: mv, growthCashAdjusted: 1 - mv },
+    });
   }
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="modal" onSubmit={handleSubmit}>
-        <h2>▸ API Keys</h2>
+        <h2>▸ Settings</h2>
         <p>
           Stored in this browser's localStorage only, never sent anywhere but the relevant
           provider (and our own candle/macro proxy, which relays your key without storing it).
@@ -60,6 +103,61 @@ export default function ApiKeyModal({ initialKey, initialFredKey, onSave, onClos
             unemployment, yield curve). Grade still works without it, just re-weighted over the other three.
           </p>
         </div>
+        <div className="modal-field">
+          <label>Composite Score weights</label>
+          <p className="footnote" style={{ marginTop: 0 }}>
+            These are judgment-call heuristics, not a backtested model — if you weight things
+            differently, change them here rather than taking the defaults on faith. Applies
+            everywhere a grade is shown (Terminal, Screener, Compare).
+          </p>
+          <div className="weight-grid">
+            {GRADE_FIELDS.map(([key, label]) => (
+              <div className="weight-field" key={key}>
+                <label htmlFor={`w-${key}`}>{label}</label>
+                <input
+                  id={`w-${key}`}
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={gradePct[key]}
+                  onChange={(e) => setGradePct((prev) => ({ ...prev, [key]: e.target.value }))}
+                />
+                <span className="muted">%</span>
+              </div>
+            ))}
+          </div>
+          <p className="footnote">
+            Total {gradeTotal}%{' '}
+            {gradeTotal !== 100 && (
+              <span className="amber">— will be normalized to 100% on save (relative sizes kept).</span>
+            )}
+          </p>
+
+          <div className="weight-field" style={{ marginTop: 8 }}>
+            <label htmlFor="w-value-split">Value: P/E &amp; P/S vs 5Y avg</label>
+            <input
+              id="w-value-split"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              value={multiplePct}
+              onChange={(e) => setMultiplePct(e.target.value)}
+            />
+            <span className="muted">% (PEG &amp; P/FCF get the rest)</span>
+          </div>
+          <p className="footnote">
+            PEG and P/FCF both react to the same underlying earnings/cash-flow compression, so the
+            default leans on the multiple-vs-history pair to keep one story from counting twice.
+            Raise this if you want cheapness-vs-own-history to dominate; lower it to punish weak
+            growth/cash generation harder.
+          </p>
+          <button type="button" onClick={resetWeights}>
+            Reset weights to defaults
+          </button>
+        </div>
+
         <div className="modal-actions">
           <button type="button" onClick={onClose}>
             Cancel

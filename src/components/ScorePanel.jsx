@@ -1,5 +1,5 @@
 import Panel from './Panel.jsx';
-import { GRADE_WEIGHTS } from '../lib/scoring.js';
+import { GRADE_WEIGHTS, isFinancialSector } from '../lib/scoring.js';
 import { scoreColorClass, gradeColorClass, computeSignal, signalColorClass } from '../lib/gradeDisplay.js';
 import { fmtPct, fmtNum } from '../lib/format.js';
 
@@ -44,7 +44,20 @@ function InputRow({ label, value, title }) {
   );
 }
 
-export default function ScorePanel({ quality, value, momentum, macro, grade, loading, fredKeySet }) {
+export default function ScorePanel({
+  quality,
+  value,
+  momentum,
+  macro,
+  grade,
+  loading,
+  fredKeySet,
+  weights,
+  sector,
+}) {
+  const W = weights?.grade || GRADE_WEIGHTS;
+  const valueSplitPct = Math.round((value?.groupWeights?.multipleVsHistory ?? 0.6) * 100);
+  const financial = isFinancialSector(sector);
   return (
     <Panel title="COMPOSITE SCORE" loading={loading} areaClass="area-score">
       <div className="score-strip">
@@ -67,25 +80,25 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
 
           <div className="score-tiles">
             <ScoreTile
-              label={`Quality (${Math.round(GRADE_WEIGHTS.quality * 100)}%)`}
+              label={`Quality (${Math.round(W.quality * 100)}%)`}
               score={quality?.score}
               inputCount={quality?.inputCount}
               maxInputs={quality?.maxInputs}
             />
             <ScoreTile
-              label={`Value (${Math.round(GRADE_WEIGHTS.value * 100)}%)`}
+              label={`Value (${Math.round(W.value * 100)}%)`}
               score={value?.score}
               inputCount={value?.inputCount}
               maxInputs={value?.maxInputs}
             />
             <ScoreTile
-              label={`Momentum (${Math.round(GRADE_WEIGHTS.momentum * 100)}%)`}
+              label={`Momentum (${Math.round(W.momentum * 100)}%)`}
               score={momentum?.score}
               inputCount={momentum?.inputCount}
               maxInputs={momentum?.maxInputs}
             />
             <ScoreTile
-              label={`Macro (${Math.round(GRADE_WEIGHTS.macro * 100)}%)`}
+              label={`Macro (${Math.round(W.macro * 100)}%)`}
               score={macro?.score}
               sublabel={macro?.regime}
               na={!fredKeySet}
@@ -100,14 +113,27 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
             <InputRow label="ROE" value={fmtPct(quality?.inputs?.roe)} title="score = clamp(ROE×2 + 30)" />
             <InputRow
               label="Debt/Equity"
-              value={fmtNum(quality?.inputs?.debtEquity)}
-              title="score = clamp(100 − D/E×30)"
+              value={
+                quality?.inputs?.debtEquityExcluded
+                  ? `${fmtNum(quality.inputs.debtEquity)} (excluded)`
+                  : fmtNum(quality?.inputs?.debtEquity)
+              }
+              title={
+                quality?.inputs?.debtEquityExcluded
+                  ? 'Excluded from the Quality score for financials — banks/insurers carry deposits and reserves as debt by design, so a high D/E here reflects the business model, not balance-sheet risk.'
+                  : 'score = clamp(100 − D/E×30)'
+              }
             />
+            {financial && (
+              <p className="footnote" style={{ marginTop: 4, marginBottom: 0 }}>
+                Financial sector — Debt/Equity excluded as structurally distorted.
+              </p>
+            )}
           </div>
           <div>
             <span className="cyan sub-header">VALUE INPUTS</span>
             <p className="footnote" style={{ marginTop: 0, marginBottom: 4 }}>
-              60% P/E &amp; P/S vs 5Y avg · 40% PEG &amp; P/FCF
+              {valueSplitPct}% P/E &amp; P/S vs 5Y avg · {100 - valueSplitPct}% PEG &amp; P/FCF
             </p>
             <InputRow
               label="P/E"
@@ -138,9 +164,24 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
             />
             <InputRow
               label="P/FCF"
-              value={value?.inputs?.pfcf != null ? `${value.inputs.pfcf.toFixed(1)}x` : null}
-              title="part of the 40%-weighted 'growth/cash-adjusted' half of Value: score = clamp(100 − (P/FCF−15)×3). Negative P/FCF (e.g. a heavy-capex build-out year) is excluded rather than scored as cheap/expensive."
+              value={
+                value?.inputs?.pfcfExcluded
+                  ? `${value.inputs.pfcf.toFixed(1)}x (excluded)`
+                  : value?.inputs?.pfcf != null
+                    ? `${value.inputs.pfcf.toFixed(1)}x`
+                    : null
+              }
+              title={
+                value?.inputs?.pfcfExcluded
+                  ? "Excluded from the Value score for financials — a bank's cash flow moves with loan/deposit balances, not the capex-vs-earnings story P/FCF is built to read."
+                  : `part of the ${100 - valueSplitPct}%-weighted 'growth/cash-adjusted' half of Value: score = clamp(100 − (P/FCF−15)×3). Negative P/FCF (e.g. a heavy-capex build-out year) is excluded rather than scored as cheap/expensive.`
+              }
             />
+            {financial && (
+              <p className="footnote" style={{ marginTop: 4, marginBottom: 0 }}>
+                Financial sector — P/FCF excluded as structurally distorted.
+              </p>
+            )}
             {value?.inputCount != null && value.inputCount < value.maxInputs && (
               <p className="footnote" style={{ marginTop: 4, marginBottom: 0 }}>
                 Value score uses {value.inputCount} of {value.maxInputs} inputs for this ticker — treat it as
@@ -201,16 +242,18 @@ export default function ScorePanel({ quality, value, momentum, macro, grade, loa
 
         <p className="footnote">
           Heuristic scoring across data already in this app, not a validated model — weights: Quality{' '}
-          {Math.round(GRADE_WEIGHTS.quality * 100)}% · Value {Math.round(GRADE_WEIGHTS.value * 100)}% · Momentum{' '}
-          {Math.round(GRADE_WEIGHTS.momentum * 100)}% · Macro {Math.round(GRADE_WEIGHTS.macro * 100)}%. Missing
+          {Math.round(W.quality * 100)}% · Value {Math.round(W.value * 100)}% · Momentum{' '}
+          {Math.round(W.momentum * 100)}% · Macro {Math.round(W.macro * 100)}%. Missing
           inputs are excluded and the rest re-weighted — an "N/4 inputs" note under a tile flags when a score is
           resting on only one input and should be read with less confidence. <strong>Value measures earnings/sales
           multiples against the stock's own 5-year average, not price level</strong> — a stock at a 52-week low can
           still show a low Value score if its multiple hasn't compressed as much as its price has (or if GAAP
           earnings are temporarily depressed by heavy capex, inflating the multiple). Within Value, P/E and P/S vs
-          their 5Y average carry 60% of the weight and PEG/P/FCF carry 40% — PEG and P/FCF both react to the same
-          underlying earnings/cash-flow compression, so weighting them below the multiple-vs-history pair keeps one
-          story from being counted twice. The BUY/HOLD/SELL signal is
+          their 5Y average carry {valueSplitPct}% of the weight and PEG/P/FCF carry {100 - valueSplitPct}% — PEG and
+          P/FCF both react to the same underlying earnings/cash-flow compression, so weighting them below the
+          multiple-vs-history pair keeps one story from being counted twice. <strong>All of these weights are
+          editable</strong> in Settings (gear icon) — they're judgment calls, not backtested. For financials,
+          Debt/Equity and P/FCF are excluded outright as structurally distorted. The BUY/HOLD/SELL signal is
           that same Grade relabeled (A+/A → BUY, B/C → HOLD, D/F → SELL) — it is not a separate model, and carries
           the same limitations as the Grade itself. Informational only — not a trade recommendation, and not
           financial advice.

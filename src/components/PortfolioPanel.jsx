@@ -11,6 +11,9 @@ import {
   positionCostTotal,
   positionPnl,
   uniqueTickers,
+  computeConcentration,
+  concentrationClass,
+  CONCENTRATION_WARN_PCT,
   OPTION_CONTRACT_MULTIPLIER,
 } from '../lib/portfolio.js';
 import { fmtPrice, fmtPct, colorClassForSign } from '../lib/format.js';
@@ -108,7 +111,7 @@ function PositionForm({ draft, onChange, onCancel, onSubmit, submitLabel }) {
   );
 }
 
-function PositionRow({ position, livePrice, priceError, isEditing, onStartEdit, onDelete, onSave, onCancel }) {
+function PositionRow({ position, livePrice, priceError, concentrationPct, isEditing, onStartEdit, onDelete, onSave, onCancel }) {
   const [draft, setDraft] = useState(position);
 
   useEffect(() => {
@@ -118,7 +121,7 @@ function PositionRow({ position, livePrice, priceError, isEditing, onStartEdit, 
   if (isEditing) {
     return (
       <tr>
-        <td colSpan={8}>
+        <td colSpan={9}>
           <PositionForm
             draft={draft}
             onChange={setDraft}
@@ -156,6 +159,14 @@ function PositionRow({ position, livePrice, priceError, isEditing, onStartEdit, 
       </td>
       <td className="right num" title={optionRow ? 'qty × 100 × premium' : 'qty × cost basis'}>
         {cost != null ? `$${cost.toFixed(2)}` : <span className="na">n/a</span>}
+      </td>
+      <td
+        className={`right num ${concentrationClass(concentrationPct)}`}
+        title={`this ticker's share of total portfolio cost basis${
+          concentrationPct >= CONCENTRATION_WARN_PCT ? ' — flagged as concentrated' : ''
+        }`}
+      >
+        {concentrationPct != null ? `${concentrationPct.toFixed(1)}%` : <span className="na">n/a</span>}
       </td>
       <td className="right num">
         {priceError ? (
@@ -303,6 +314,11 @@ export default function PortfolioPanel({ apiKey }) {
     e.target.value = '';
   }
 
+  const { byTicker: concentration } = computeConcentration(positions);
+  const concentratedTickers = Object.entries(concentration)
+    .filter(([, v]) => v.pct >= CONCENTRATION_WARN_PCT)
+    .sort((a, b) => b[1].pct - a[1].pct);
+
   const totalCost = positions.reduce((sum, p) => sum + (positionCostTotal(p) || 0), 0);
   const shareRows = positions.filter((p) => !isOption(p));
   const pricedShareRows = shareRows.filter((p) => livePrices[p.ticker.toUpperCase()] != null);
@@ -363,6 +379,9 @@ export default function PortfolioPanel({ apiKey }) {
                 <th className="right">Qty</th>
                 <th>Strike / Exp</th>
                 <th className="right">Cost Basis</th>
+                <th className="right" title="this ticker's share of total portfolio cost basis">
+                  % of Port
+                </th>
                 <th className="right">Live Price</th>
                 <th className="right">P&amp;L $</th>
                 <th className="right">P&amp;L %</th>
@@ -376,6 +395,7 @@ export default function PortfolioPanel({ apiKey }) {
                   position={p}
                   livePrice={livePrices[p.ticker.toUpperCase()]}
                   priceError={priceErrors[p.ticker.toUpperCase()]}
+                  concentrationPct={concentration[p.ticker.toUpperCase()]?.pct ?? null}
                   isEditing={editingId === p.id}
                   onStartEdit={setEditingId}
                   onDelete={handleDelete}
@@ -390,6 +410,7 @@ export default function PortfolioPanel({ apiKey }) {
                 <td className="right num" title="sum of qty × cost basis (options: × 100)">
                   ${totalCost.toFixed(2)}
                 </td>
+                <td className="right num muted">100%</td>
                 <td className="right num" title="shares only — live value">
                   {pricedShareRows.length > 0 ? (
                     `$${totalValue.toFixed(2)}`
@@ -409,6 +430,22 @@ export default function PortfolioPanel({ apiKey }) {
             </tfoot>
           </table>
         </div>
+      )}
+      {concentratedTickers.length > 0 && (
+        <p className="footnote">
+          <span className="amber">▲ Concentration:</span>{' '}
+          {concentratedTickers.map(([t, v], i) => (
+            <span key={t}>
+              {i > 0 && ' · '}
+              <strong className={concentrationClass(v.pct)}>
+                {t} {v.pct.toFixed(0)}%
+              </strong>
+            </span>
+          ))}{' '}
+          of total cost basis. Measured at cost, not market value, so it stays consistent even when a
+          live quote is missing. A deliberate concentrated position is a valid strategy — this is a
+          flag, not a recommendation to trim.
+        </p>
       )}
       {hasOptions && (
         <p className="footnote">

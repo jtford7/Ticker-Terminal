@@ -17,6 +17,7 @@ import {
   removeFromWatchlist,
 } from '../lib/watchlist.js';
 import { loadScreenerResults, saveScreenerResults } from '../lib/screenerResults.js';
+import { loadPositions, computeConcentration, concentrationClass } from '../lib/portfolio.js';
 import { getBackgroundScreenerCache, getBackgroundPriceCache, mergeBackgroundData } from '../lib/backgroundScan.js';
 import { fmtPrice, fmtPct, fmtMarketCapFromMillions, colorClassForSign, fmtDateTime } from '../lib/format.js';
 import { SP500_COMPANIES } from '../data/sp500.js';
@@ -50,7 +51,7 @@ function TrendArrow({ direction }) {
   return <span className="na" title="only one scan on record">n/a</span>;
 }
 
-export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicker, active }) {
+export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicker, active, scoreWeights }) {
   const [watchlist, setWatchlist] = useState(() => loadWatchlist());
   const [addInput, setAddInput] = useState('');
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -61,11 +62,22 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   const [marketCapFilter, setMarketCapFilter] = useState('any');
   const [minGradeFilter, setMinGradeFilter] = useState('any');
   const [listFilter, setListFilter] = useState('any');
+  const [depthFilter, setDepthFilter] = useState('any');
   const [customLists, setCustomLists] = useState(() => loadCustomLists());
   const [analyzeListId, setAnalyzeListId] = useState('');
   const [sortKey, setSortKey] = useState('grade');
   const [sortDir, setSortDir] = useState(-1);
   const [currentPage, setCurrentPage] = useState(0);
+  // Screening in a vacuum is how you end up "discovering" a name you're
+  // already heavily long. Read positions when this tab becomes active so
+  // held tickers can be marked inline, with their weight.
+  const [heldPct, setHeldPct] = useState({});
+
+  useEffect(() => {
+    if (!active) return;
+    const { byTicker } = computeConcentration(loadPositions());
+    setHeldPct(Object.fromEntries(Object.entries(byTicker).map(([t, v]) => [t, v.pct])));
+  }, [active]);
 
   // Persisted so a scan survives a page reload, not just a tab switch --
   // otherwise the ~25-30min it takes to cover the whole S&P 500 would be
@@ -197,15 +209,22 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
         // Momentum sub-score just excludes this input -- not fatal to the scan.
       }
 
-      const quality = computeQualityScore(metrics);
-      const value = computeValueScore(metrics);
-      const momentum = computeMomentumScore(technicals);
-      const grade = computeOverallGrade({
-        quality: quality.score,
-        value: value.score,
-        momentum: momentum.score,
-        macro: fredKey ? macroScore.score : null,
+      const sector = profile?.finnhubIndustry ?? null;
+      const quality = computeQualityScore(metrics, { sector });
+      const value = computeValueScore(metrics, {
+        sector,
+        valueGroupWeights: scoreWeights?.valueGroups,
       });
+      const momentum = computeMomentumScore(technicals);
+      const grade = computeOverallGrade(
+        {
+          quality: quality.score,
+          value: value.score,
+          momentum: momentum.score,
+          macro: fredKey ? macroScore.score : null,
+        },
+        scoreWeights?.grade
+      );
 
       recordSnapshot(ticker, { score: grade.score, letter: grade.letter });
 
@@ -282,10 +301,16 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   const listFilterSet =
     listFilter !== 'any' ? new Set(customLists.find((l) => l.id === listFilter)?.tickers ?? []) : null;
 
+  // A row either carries a real Composite Score or it's price-only. Making
+  // that split visible up front beats a column full of unexplained "n/a".
+  const scoredCount = watchlist.filter((t) => results[t]?.grade?.letter).length;
+  const priceOnlyCount = watchlist.length - scoredCount;
+
   const filteredSortedRows = watchlist
     .map((ticker) => ({ ticker, r: results[ticker] || {} }))
     .filter(({ ticker, r }) => {
       if (listFilterSet && !listFilterSet.has(ticker)) return false;
+      if (depthFilter === 'scored' && !r.grade?.letter) return false;
       if (marketCapFilter !== 'any') {
         if (marketCapBand(r.profile?.marketCapitalization) !== marketCapFilter) return false;
       }
@@ -458,9 +483,32 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
             </option>
           ))}
         </select>
+        <select
+          value={depthFilter}
+          onChange={(e) => { setDepthFilter(e.target.value); setCurrentPage(0); }}
+          title="Price-only rows have a live quote but no fundamentals, so no Composite Score can be computed for them"
+        >
+          <option value="any">Any Data Depth</option>
+          <option value="scored">Fully scored only</option>
+        </select>
       </div>
 
       {!apiKey && <p className="footnote">Set a Finnhub API key (gear icon) to scan your watchlist.</p>}
+      {watchlist.length > 0 && (
+        <p className="footnote">
+          <span className="cyan">Data depth:</span> {scoredCount} of {watchlist.length} tickers have a full
+          Composite Score
+          {priceOnlyCount > 0 && (
+            <>
+              {' '}
+              · <span className="amber">{priceOnlyCount} are price-only</span> (live quote and market cap, but no
+              fundamentals — so no Grade/Quality/Value/Momentum). Mostly broader-coverage names sourced from the
+              Google Sheet, plus anything not yet scanned. Use "Fully scored only" above to hide them
+            </>
+          )}
+          .
+        </p>
+      )}
       {watchlist.length > 20 && staleCount > 0 && (
         <p className="footnote">
           {staleCount} of {watchlist.length} tickers are new or scanned more than 24h ago — at Finnhub's free-tier
@@ -518,7 +566,17 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                   const mover = computeMover(ticker);
                   return (
                     <tr key={ticker} onClick={() => onOpenTicker?.(ticker)} style={{ cursor: 'pointer' }}>
-                      <td>{ticker}</td>
+                      <td>
+                        {ticker}
+                        {heldPct[ticker] != null && (
+                          <span
+                            className={`held-badge ${concentrationClass(heldPct[ticker])}`}
+                            title={`You already hold this — ${heldPct[ticker].toFixed(1)}% of your portfolio's cost basis`}
+                          >
+                            HELD {heldPct[ticker].toFixed(0)}%
+                          </span>
+                        )}
+                      </td>
                       <td className="right num">
                         {r.loading ? <span className="cursor-blink">▮</span> : fmtPrice(r.quote?.c) ?? <span className="na">n/a</span>}
                       </td>
@@ -532,9 +590,21 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
                       <td
                         className={`right ${gradeColorClass(r.grade?.letter)}`}
                         style={{ fontWeight: 700 }}
-                        title={r.scannedAt ? `scanned ${fmtDateTime(r.scannedAt)}${isStale(ticker) ? ' (stale)' : ''}` : undefined}
+                        title={
+                          r.error
+                            ? undefined
+                            : r.grade?.letter
+                              ? `scanned ${fmtDateTime(r.scannedAt)}${isStale(ticker) ? ' (stale)' : ''}`
+                              : r.quote
+                                ? 'Price-only row — no fundamentals available, so no Composite Score can be computed'
+                                : 'Not yet scanned'
+                        }
                       >
-                        {r.error ? <span className="na">err</span> : r.grade?.letter ?? <span className="na">n/a</span>}
+                        {r.error ? (
+                          <span className="na">err</span>
+                        ) : r.grade?.letter ?? (
+                          <span className="na">{r.quote ? 'price only' : 'n/a'}</span>
+                        )}
                       </td>
                       <td className={`right ${signalColorClass(computeSignal(r.grade?.letter))}`} style={{ fontWeight: 700 }}>
                         {r.error ? <span className="na">err</span> : computeSignal(r.grade?.letter) ?? <span className="na">n/a</span>}

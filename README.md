@@ -234,6 +234,21 @@ standing free tier, just a short trial for new accounts.
   no macro key = incomplete grade, etc). It also appears as a row in the Compare tab and a column
   in the Screener, both derived from the same per-ticker grade. Informational only — not a trade
   recommendation, not financial advice, and not a substitute for your own research.
+- **Every weight is editable** (gear icon → Settings, `src/lib/scoreWeights.js`) — Quality/Value/
+  Momentum/Macro's top-level split, and Value's internal P/E&amp;P/S-vs-PEG&amp;P/FCF split. These
+  were never backtested against real returns, so the shipped defaults are a starting judgment call,
+  not an answer; changing them applies everywhere a grade is computed (Terminal, Screener, Compare,
+  and the next daily background scan). Percentages that don't sum to 100 are normalized on save
+  rather than rejected — 30/30/30/30 just means "equal weight."
+- **Financials are scored differently.** Debt/Equity (Quality) and P/FCF (Value) are excluded
+  outright — not scored as 0/50/100, just left out and the rest re-weighted — for any ticker whose
+  sector matches bank/insurance/financial-services/capital-markets (`isFinancialSector()` in
+  `src/lib/scoring.js`). Banks and insurers carry deposits and policy reserves as debt by design,
+  and their cash-flow statements move with loan/deposit balances rather than the capex-vs-earnings
+  story P/FCF is built to read — scoring them on the same fixed bands as an industrial or software
+  company was actively misleading rather than just imprecise. No other sector gets special
+  treatment yet; this is a first, targeted fix for the most obviously broken case, not a general
+  sector-relative model (there's still no sector-median comparison for anything).
 
 ## Screener &amp; Trends tabs
 
@@ -256,6 +271,16 @@ standing free tier, just a short trial for new accounts.
   true market-cap-ranked top 100 across the whole market — S&P 500 sectors top out at ~81 names
   (Industrials), so within that universe "top 100" is just "all of them." Same issue rules out a
   free "Russell 1000" list — it's FTSE Russell's licensed data, not something a free feed exposes.
+- A **"Data depth"** line above the table shows how many watchlist tickers have a full Composite
+  Score vs. how many are price-only (a live quote and market cap, but no fundamentals — mostly
+  broader-coverage names from the Google Sheet, or anything not yet scanned). The Grade cell for a
+  price-only row reads "price only" instead of a bare "n/a" so it's clear the ticker was never
+  scored rather than scored and dropped. A "Fully scored only" filter hides price-only rows
+  entirely when you just want ranked names.
+- Any ticker already in your **Portfolio** gets a `HELD` badge next to its symbol, showing its
+  share of your portfolio's cost basis (color-coded once it crosses the concentration thresholds
+  described in the Portfolio section below) — screening for new ideas shouldn't require separately
+  remembering what you're already holding, and how heavily.
 
 ## Lists tab
 
@@ -363,6 +388,15 @@ rate of `#N/A` cells from thin/newly-listed names, no signs of throttling.
 - Option rows show the underlying's live price for reference; live option marks are out of scope
   for v1, so option P&L cells read "underlying ref" and are excluded from the portfolio totals.
   Breakeven and days-to-expiration are shown per option row.
+- A **"% of Port"** column shows each position's share of total cost basis (not live market value —
+  cost basis stays computable even when a quote is missing or rate-limited, so the read never
+  silently drops rows). Crossing 20% turns the cell amber, 35% turns it red
+  (`CONCENTRATION_WARN_PCT`/`CONCENTRATION_HIGH_PCT` in `src/lib/portfolio.js`, conventional rules
+  of thumb, not derived from anything). A summary line lists every flagged ticker. This is a flag,
+  not a recommendation — a deliberate concentrated bet is a legitimate strategy the app has no way
+  to distinguish from an accidental one, so it surfaces the fact and leaves the judgment to you.
+  There's still no sector- or correlation-level concentration check (e.g. five different tickers
+  that are all the same trade), only single-ticker.
 
 ## Recently viewed
 

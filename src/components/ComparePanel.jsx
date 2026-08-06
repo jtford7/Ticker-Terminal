@@ -30,7 +30,7 @@ const ROWS = [
   { label: 'ROE', get: (r) => fmtPct(r.quality?.inputs?.roe), cls: (r) => colorClassForSign(r.quality?.inputs?.roe) },
 ];
 
-export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker, active }) {
+export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker, active, scoreWeights }) {
   const [tickers, setTickers] = useState(() => loadCompareTickers());
   const [addInput, setAddInput] = useState('');
   const [results, setResults] = useState({});
@@ -65,15 +65,22 @@ export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker
         // Momentum sub-score just excludes this input -- not fatal.
       }
 
-      const quality = computeQualityScore(metrics);
-      const value = computeValueScore(metrics);
-      const momentum = computeMomentumScore(technicals);
-      const grade = computeOverallGrade({
-        quality: quality.score,
-        value: value.score,
-        momentum: momentum.score,
-        macro: fredKey ? macroScore.score : null,
+      const sector = profile?.finnhubIndustry ?? null;
+      const quality = computeQualityScore(metrics, { sector });
+      const value = computeValueScore(metrics, {
+        sector,
+        valueGroupWeights: scoreWeights?.valueGroups,
       });
+      const momentum = computeMomentumScore(technicals);
+      const grade = computeOverallGrade(
+        {
+          quality: quality.score,
+          value: value.score,
+          momentum: momentum.score,
+          macro: fredKey ? macroScore.score : null,
+        },
+        scoreWeights?.grade
+      );
 
       setResults((prev) => ({ ...prev, [ticker]: { quote, profile, quality, value, momentum, grade, error: false } }));
     } catch {
