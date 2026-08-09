@@ -934,6 +934,49 @@ th.sortable:hover {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
+.tab-more-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.tab-more-menu {
+  z-index: 50;
+  min-width: 140px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tab-more-menu button {
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: var(--text-sm);
+}
+
+.tab-more-menu button:last-child {
+  border-bottom: none;
+}
+
+.tab-more-menu button:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.tab-more-menu button.active {
+  color: var(--accent);
+}
+
 /* ---------- chart panel ---------- */
 
 .chart-container {

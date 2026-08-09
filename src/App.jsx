@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Header from './components/Header.jsx';
 import TickerTape from './components/TickerTape.jsx';
 import ApiKeyModal from './components/ApiKeyModal.jsx';
@@ -13,6 +14,7 @@ import PortfolioPanel from './components/PortfolioPanel.jsx';
 import PeerComparisonPanel from './components/PeerComparisonPanel.jsx';
 import ComparePanel from './components/ComparePanel.jsx';
 import RecentlyViewedStrip from './components/RecentlyViewedStrip.jsx';
+import QuickSearchStrip from './components/QuickSearchStrip.jsx';
 import ScorePanel from './components/ScorePanel.jsx';
 import OptionsLeanPanel from './components/OptionsLeanPanel.jsx';
 import OptionsLeanHistoryPanel from './components/OptionsLeanHistoryPanel.jsx';
@@ -69,6 +71,11 @@ const TABS = [
   ['compare', 'Compare'],
 ];
 
+// Grouped into a "More" dropdown in the tab bar so the main row doesn't show
+// all seven tabs at once -- keyboard shortcuts (digit = TABS index) are
+// unaffected since TABS itself is untouched, only how it's rendered changes.
+const MORE_TAB_KEYS = ['lists', 'screener', 'trends'];
+
 function isTypingTarget(el) {
   return Boolean(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 }
@@ -83,6 +90,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
   const [scoreWeights, setScoreWeights] = useState(() => loadScoreWeights());
   const [activeTab, setActiveTab] = useState('terminal');
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [moreMenuPos, setMoreMenuPos] = useState(null);
+  const moreMenuWrapRef = useRef(null);
+  const moreMenuPortalRef = useRef(null);
   const [optionsHorizon, setOptionsHorizon] = useState('short');
 
   const [inputValue, setInputValue] = useState('');
@@ -292,6 +303,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    function handleOutsideClick(e) {
+      const inWrap = moreMenuWrapRef.current?.contains(e.target);
+      const inPortal = moreMenuPortalRef.current?.contains(e.target);
+      if (!inWrap && !inPortal) setMoreMenuOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [moreMenuOpen]);
+
   function openTicker(ticker) {
     setInputValue(ticker);
     loadTicker(ticker);
@@ -391,23 +413,73 @@ export default function App() {
       />
 
       <div className="tab-bar">
-        {TABS.map(([key, label], i) => (
-          <button
-            key={key}
-            type="button"
-            className={`tab-button ${activeTab === key ? 'active' : ''}`}
-            onClick={() => setActiveTab(key)}
-            title={`Press ${i + 1} from anywhere to jump here`}
-          >
-            {label}
-          </button>
-        ))}
+        {TABS.map(([key, label], i) => {
+          if (MORE_TAB_KEYS.includes(key)) {
+            if (key !== MORE_TAB_KEYS[0]) return null;
+            const moreActive = MORE_TAB_KEYS.includes(activeTab);
+            const activeLabel = TABS.find(([k]) => k === activeTab)?.[1];
+            return (
+              <div className="tab-more-wrap" key="more" ref={moreMenuWrapRef}>
+                <button
+                  type="button"
+                  className={`tab-button ${moreActive ? 'active' : ''}`}
+                  onClick={() => {
+                    if (!moreMenuOpen && moreMenuWrapRef.current) {
+                      const rect = moreMenuWrapRef.current.getBoundingClientRect();
+                      setMoreMenuPos({ top: rect.bottom + 4, left: rect.left });
+                    }
+                    setMoreMenuOpen((v) => !v);
+                  }}
+                >
+                  {moreActive ? activeLabel : 'More'} ▾
+                </button>
+                {moreMenuOpen &&
+                  moreMenuPos &&
+                  createPortal(
+                    <div
+                      className="tab-more-menu"
+                      ref={moreMenuPortalRef}
+                      style={{ position: 'fixed', top: moreMenuPos.top, left: moreMenuPos.left }}
+                    >
+                      {TABS.filter(([k]) => MORE_TAB_KEYS.includes(k)).map(([k, l]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          className={activeTab === k ? 'active' : ''}
+                          onClick={() => {
+                            setActiveTab(k);
+                            setMoreMenuOpen(false);
+                          }}
+                          title={`Press ${TABS.findIndex(([tk]) => tk === k) + 1} from anywhere to jump here`}
+                        >
+                          {l}
+                        </button>
+                      ))}
+                    </div>,
+                    document.body
+                  )}
+              </div>
+            );
+          }
+          return (
+            <button
+              key={key}
+              type="button"
+              className={`tab-button ${activeTab === key ? 'active' : ''}`}
+              onClick={() => setActiveTab(key)}
+              title={`Press ${i + 1} from anywhere to jump here`}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       {/* All tabs stay mounted once visited (hidden via CSS, not unmounted)
           so an in-progress Screener scan survives switching tabs instead of
           being silently orphaned mid-scan. */}
       <div style={{ display: activeTab === 'terminal' ? 'block' : 'none' }}>
+        <QuickSearchStrip current={loadedSymbol} onOpenTicker={openTicker} />
         <RecentlyViewedStrip tickers={recentlyViewed} current={loadedSymbol} onOpenTicker={openTicker} />
 
         {loadedSymbol && (
@@ -464,6 +536,7 @@ export default function App() {
       </div>
 
       <div style={{ display: activeTab === 'options' ? 'block' : 'none' }}>
+        <QuickSearchStrip current={loadedSymbol} onOpenTicker={openTicker} />
         <div className="horizon-selector">
           {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
             <button
