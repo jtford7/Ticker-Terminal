@@ -250,6 +250,29 @@ standing free tier, just a short trial for new accounts.
   treatment yet; this is a first, targeted fix for the most obviously broken case, not a general
   sector-relative model (there's still no sector-median comparison for anything).
 
+## Options Lean
+
+- A panel on the Terminal tab (`src/components/OptionsLeanPanel.jsx`, `src/lib/optionsLean.js`) offering a
+  heuristic read on options positioning — direction, a suggested strike band, and an expiration window — built
+  entirely from data this app already computes. **No options-chain data (real strikes, open interest, implied
+  volatility) is used anywhere in this app** — Finnhub's free tier doesn't include one, and no paid provider was
+  added for this — so there is nothing to "look up," only a documented rule-of-thumb band, same convention as the
+  Composite Score.
+- **Direction** reuses the Composite Score's Signal (`computeSignal()`): BUY → call lean, SELL → put lean, HOLD →
+  neutral. It is not a separate model and inherits every limitation of the Grade underneath it. **Conviction**
+  (Low/Medium/High) is just how far the Grade's score sits from the neutral 50 midpoint.
+- **Suggested strike band** scales off the ticker's own 14-day ATR% (the same realized-volatility figure shown in
+  Technicals): 1.5× ATR%, clamped to a 3-20% offset, split 0.6×-1.4× around that midpoint into a range rather than
+  a single number. This is a volatility-scaled rule of thumb, not a delta or probability computed from a real
+  options chain — reads "n/a" for any ticker missing ATR% (insufficient candle history).
+- **Expiration** is earnings-aware when a next-earnings date is on file within ~60 days: shows both a
+  through-earnings window (a few days past the print, flagged with a note about post-earnings implied-volatility
+  crush) and a before-earnings window (avoids the print, and the crush, entirely), letting the read decide rather
+  than picking one. Without a near-term earnings date it falls back to a generic 30-45 DTE band — a commonly cited
+  liquidity/theta window, not derived from this ticker's own data.
+- Same disclaimer as the rest of the app, stated explicitly on the panel: informational only, not a trade
+  recommendation, not financial advice, not a substitute for your own research or a real options chain.
+
 ## Screener &amp; Trends tabs
 
 - **Screener**: maintain a watchlist (persisted to `localStorage` under `tt_watchlist_v1`), then

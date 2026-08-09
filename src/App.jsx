@@ -14,6 +14,7 @@ import PeerComparisonPanel from './components/PeerComparisonPanel.jsx';
 import ComparePanel from './components/ComparePanel.jsx';
 import RecentlyViewedStrip from './components/RecentlyViewedStrip.jsx';
 import ScorePanel from './components/ScorePanel.jsx';
+import OptionsLeanPanel from './components/OptionsLeanPanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
 import TrendsPanel from './components/TrendsPanel.jsx';
@@ -38,6 +39,9 @@ import { recordRecentlyViewed, loadRecentlyViewed } from './lib/recentlyViewed.j
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 import { loadScoreWeights, saveScoreWeights } from './lib/scoreWeights.js';
+import { computeSignal } from './lib/gradeDisplay.js';
+import { computeOptionsLean } from './lib/optionsLean.js';
+import { daysBetween } from './lib/format.js';
 
 const PANEL_KEYS = [
   'quote',
@@ -320,6 +324,15 @@ export default function App() {
     },
     scoreWeights.grade
   );
+  const nextEarnings = data.earnings?.earningsCalendar?.[0] || null;
+  const daysToEarnings = nextEarnings ? daysBetween(new Date(), nextEarnings.date) : null;
+  const optionsLean = computeOptionsLean({
+    signal: computeSignal(overallGrade.letter),
+    gradeScore: overallGrade.score,
+    atrPct: data.technicals?.atrPct,
+    price: displayQuote?.c,
+    daysToEarnings,
+  });
 
   return (
     <div className="app">
@@ -401,6 +414,7 @@ export default function App() {
               loading={loading.earnings || loading.news}
               error={errors.earnings && errors.news}
             />
+            <OptionsLeanPanel lean={optionsLean} loading={loading.metrics || loading.technicals || loading.earnings} />
             <PeerComparisonPanel peers={data.peers} loading={loading.peers} onOpenTicker={openTicker} />
           </div>
         ) : (
