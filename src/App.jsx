@@ -16,6 +16,7 @@ import RecentlyViewedStrip from './components/RecentlyViewedStrip.jsx';
 import ScorePanel from './components/ScorePanel.jsx';
 import OptionsLeanPanel from './components/OptionsLeanPanel.jsx';
 import OptionsLeanHistoryPanel from './components/OptionsLeanHistoryPanel.jsx';
+import OptionsChainPanel from './components/OptionsChainPanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
 import TrendsPanel from './components/TrendsPanel.jsx';
@@ -336,6 +337,17 @@ export default function App() {
     todayChangePct: displayQuote?.dp,
     daysToEarnings,
   });
+  // What the Live Options Chain panel requests the chain at -- mirrors
+  // whichever expiration Options Lean is already suggesting (through
+  // earnings if that's the mode, else the midpoint of its default 30-45 DTE
+  // window), so the real chain and the heuristic band above it are talking
+  // about the same expiration.
+  const targetOptionsDte =
+    optionsLean.expiration?.mode === 'earnings-aware'
+      ? optionsLean.expiration.throughEarnings
+      : optionsLean.expiration
+        ? Math.round((optionsLean.expiration.minDte + optionsLean.expiration.maxDte) / 2)
+        : null;
 
   // One Options Lean snapshot per ticker per day, recorded whenever a fully
   // computed lean is on screen -- there's no bulk background scan for this
@@ -443,7 +455,16 @@ export default function App() {
 
       <div style={{ display: activeTab === 'options' ? 'block' : 'none' }}>
         {loadedSymbol ? (
-          <OptionsLeanPanel lean={optionsLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+          <>
+            <OptionsLeanPanel lean={optionsLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+            <OptionsChainPanel
+              symbol={loadedSymbol}
+              active={activeTab === 'options'}
+              bias={optionsLean.bias}
+              price={displayQuote?.c}
+              targetDte={targetOptionsDte}
+            />
+          </>
         ) : (
           <div className="panel area-full">
             <div className="empty-state">Load a ticker in the Terminal tab to see its Options Lean here.</div>

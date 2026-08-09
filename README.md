@@ -300,7 +300,7 @@ standing free tier, just a short trial for new accounts.
   watchlist) comparing each one's current vs. previous lean with a ▲ more bullish / ▼ more bearish / – stable
   read, same convention as the Trends tab's grade movers. Click any row to open that ticker in the Terminal tab.
 
-### MarketData.app options chain (backend only, not yet wired into the UI)
+### MarketData.app options chain
 
 - `server/marketdata.js` exports `getOptionsChain()`, a server-side-only function that calls MarketData.app's
   `GET /v1/options/chain/{underlying}/` and returns `{ raw, contracts }` — the raw upstream response plus a
@@ -310,19 +310,36 @@ standing free tier, just a short trial for new accounts.
   accepting `dte`, `expiration`, `side`, `range`, `strike`, `delta`, `weekly`, `monthly`, `quarterly`,
   `minOpenInterest`, `minVolume`, `maxBidAskSpreadPct`, `strikeLimit`, and `date` (historical end-of-day chain) as
   query params, passed straight through to MarketData.app.
-- **This is real options-chain data (strikes, open interest, volume, implied volatility, greeks)** — unlike
-  everything else in the Options tab, which is a heuristic built entirely from stock-market data because no
-  options-chain source was available. It requires a paid MarketData.app API token, so it's a deliberate,
-  self-contained addition rather than something the rest of the app depends on: nothing else in this app calls it
-  yet, and Options Lean's existing ATR-based strike/expiration logic is untouched.
+- **This is real options-chain data (strikes, open interest, volume, implied volatility, greeks)** — unlike the
+  rest of the Options tab, which is a heuristic built entirely from stock-market data because no options-chain
+  source was originally available. It requires a paid MarketData.app API token.
 - **Setup**: set `MARKETDATA_TOKEN` in the server's environment (Render: Settings → Environment; locally, export it
   before `npm run dev`/`npm start` — this project doesn't use a dotenv loader, so a `.env` file isn't read
   automatically). See `.env.example`. Without it, the route returns `500 {"error":"server_misconfigured"}` rather
-  than failing at startup — same "degrade instead of crash" convention as every other data source in this app.
+  than failing at startup — same "degrade instead of crash" convention as every other data source in this app, and
+  the **Live Options Chain panel** (below) degrades to an explicit "n/a, token not configured" message rather than
+  breaking the rest of the tab.
 - The token is read server-side only (`process.env.MARKETDATA_TOKEN`) and sent as an `Authorization: Bearer`
   header to MarketData.app — it never reaches the browser, and error responses are sanitized to a small fixed set
   of messages so an unexpected upstream failure can't accidentally echo anything token-adjacent back to the
   client.
+- **Live Options Chain panel** (`src/components/OptionsChainPanel.jsx`, `src/lib/optionsChain.js`) — the Options
+  tab's third panel, below Options Lean and its tracking. Fetches the real chain only while the Options tab is
+  actually open (a real API call against a paid token, unlike everything else that loads alongside the rest of
+  the Terminal tab), at the same expiration Options Lean is already suggesting (through-earnings DTE if that mode
+  applies, else the midpoint of its default 30-45 DTE window), pre-filtered server-side to ≥100 open interest and
+  ≥10 volume (a liquidity floor, judgment call, not tuned per ticker). Shows:
+  - **ATM IV** — the average implied volatility of the call and put at the strike nearest the current price.
+  - **Expected Move** — price × ATM IV × √(DTE/365), a real one-sigma expected range from actual implied
+    volatility, distinct from (and more principled than) the ATR-based strike band in the Options Lean panel
+    above it, which that panel keeps using since it works even without a MarketData.app token.
+  - **Candidate contracts** — the 6 real strikes closest to price ± 0.5× expected move, restricted to calls if
+    Options Lean's bias is CALL, puts if PUT, both sides near the money if NEUTRAL, with actual bid/mid/ask, IV,
+    delta, open interest, and volume per contract.
+  - This is display-only — it does **not** feed back into Options Lean's Direction/Conviction score, which
+    remains the same two-leg (technicals + financials) blend documented above. Real IV/EM/liquidity are shown
+    alongside the heuristic, not merged into it, so the score keeps working identically for anyone without a
+    MarketData.app token.
 - Example — SPY, 30 DTE, both calls and puts, 20 closest ATM strikes, min open interest 500, min volume 100:
   ```js
   // server-side, e.g. from another server/ module
