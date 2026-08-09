@@ -47,7 +47,33 @@ export default function Header({
   return (
     <header className="topbar">
       <div className="topbar-row1">
-        <span className="brand">TICKER TERMINAL</span>
+        <span className="brand">
+          <svg
+            className="brand-mark"
+            viewBox="0 0 26 26"
+            width="26"
+            height="26"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <rect width="26" height="26" rx="8" fill="url(#brandMarkGradient)" />
+            <path
+              d="M5 17.5L10 11.5L14.5 15.5L21 7.5"
+              fill="none"
+              stroke="#0b0d10"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <defs>
+              <linearGradient id="brandMarkGradient" x1="0" y1="0" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop stopColor="var(--accent)" />
+                <stop offset="1" stopColor="var(--accent-strong)" />
+              </linearGradient>
+            </defs>
+          </svg>
+          TICKER TERMINAL
+        </span>
         <form className="ticker-form" onSubmit={handleSubmit}>
           <input
             ref={tickerInputRef}
