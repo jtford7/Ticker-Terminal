@@ -15,6 +15,7 @@ import ComparePanel from './components/ComparePanel.jsx';
 import RecentlyViewedStrip from './components/RecentlyViewedStrip.jsx';
 import ScorePanel from './components/ScorePanel.jsx';
 import OptionsLeanPanel from './components/OptionsLeanPanel.jsx';
+import OptionsLeanHistoryPanel from './components/OptionsLeanHistoryPanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
 import TrendsPanel from './components/TrendsPanel.jsx';
@@ -40,6 +41,7 @@ import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 import { loadScoreWeights, saveScoreWeights } from './lib/scoreWeights.js';
 import { computeOptionsLean } from './lib/optionsLean.js';
+import { recordOptionsLeanSnapshot } from './lib/optionsLeanHistory.js';
 import { daysBetween } from './lib/format.js';
 
 const PANEL_KEYS = [
@@ -58,6 +60,7 @@ const PANEL_KEYS = [
 
 const TABS = [
   ['terminal', 'Terminal'],
+  ['options', 'Options'],
   ['lists', 'Lists'],
   ['screener', 'Screener'],
   ['trends', 'Trends'],
@@ -334,6 +337,19 @@ export default function App() {
     daysToEarnings,
   });
 
+  // One Options Lean snapshot per ticker per day, recorded whenever a fully
+  // computed lean is on screen -- there's no bulk background scan for this
+  // (unlike the Composite Grade), so history only accumulates for tickers
+  // actually viewed in the Terminal tab.
+  useEffect(() => {
+    if (!loadedSymbol || optionsLean.bias == null || optionsLean.finalScore == null) return;
+    recordOptionsLeanSnapshot(loadedSymbol, {
+      score: optionsLean.finalScore,
+      bias: optionsLean.bias,
+      conviction: optionsLean.conviction?.label ?? null,
+    });
+  }, [loadedSymbol, optionsLean.bias, optionsLean.finalScore, optionsLean.conviction?.label]);
+
   return (
     <div className="app">
       <TickerTape apiKey={apiKey} onOpenTicker={openTicker} />
@@ -414,7 +430,6 @@ export default function App() {
               loading={loading.earnings || loading.news}
               error={errors.earnings && errors.news}
             />
-            <OptionsLeanPanel lean={optionsLean} loading={loading.metrics || loading.technicals || loading.earnings} />
             <PeerComparisonPanel peers={data.peers} loading={loading.peers} onOpenTicker={openTicker} />
           </div>
         ) : (
@@ -424,6 +439,17 @@ export default function App() {
         )}
 
         <MarketWirePanel apiKey={apiKey} />
+      </div>
+
+      <div style={{ display: activeTab === 'options' ? 'block' : 'none' }}>
+        {loadedSymbol ? (
+          <OptionsLeanPanel lean={optionsLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+        ) : (
+          <div className="panel area-full">
+            <div className="empty-state">Load a ticker in the Terminal tab to see its Options Lean here.</div>
+          </div>
+        )}
+        <OptionsLeanHistoryPanel loadedSymbol={loadedSymbol} onOpenTicker={openTicker} />
       </div>
 
       <div style={{ display: activeTab === 'lists' ? 'block' : 'none' }}>

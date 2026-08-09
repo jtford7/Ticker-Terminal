@@ -18,7 +18,7 @@ export default function OptionsLeanPanel({ lean, loading }) {
   const ti = technicalLean?.inputs || {};
 
   return (
-    <Panel title="OPTIONS LEAN" loading={loading} areaClass="area-options">
+    <Panel title="OPTIONS LEAN" loading={loading} areaClass="area-full">
       {!bias ? (
         <div className="empty-state">— n/a (need Technicals or a Composite Grade for this ticker first)</div>
       ) : (

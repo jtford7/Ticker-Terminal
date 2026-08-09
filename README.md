@@ -150,7 +150,7 @@ standing free tier, just a short trial for new accounts.
 - Press `/` from anywhere (except while already typing in a field) to jump focus to the ticker
   input — the input is blurred right after a successful Load specifically so this and the next
   shortcut work immediately afterward, without needing to click away first.
-- Press `1`-`6` to switch tabs (Terminal / Lists / Screener / Trends / Portfolio / Compare), same
+- Press `1`-`7` to switch tabs (Terminal / Options / Lists / Screener / Trends / Portfolio / Compare), same
   guard against hijacking actual typing. On narrow viewports the tab bar itself scrolls
   horizontally rather than wrapping, so all six stay reachable without breaking the page layout.
 
@@ -250,14 +250,17 @@ standing free tier, just a short trial for new accounts.
   treatment yet; this is a first, targeted fix for the most obviously broken case, not a general
   sector-relative model (there's still no sector-median comparison for anything).
 
-## Options Lean
+## Options tab
 
-- A panel on the Terminal tab (`src/components/OptionsLeanPanel.jsx`, `src/lib/optionsLean.js`) offering a
-  heuristic read on options positioning — direction, a suggested strike band, and an expiration window — built
-  entirely from data this app already computes. **No options-chain data (real strikes, open interest, implied
-  volatility) is used anywhere in this app** — Finnhub's free tier doesn't include one, and no paid provider was
-  added for this — so there is nothing to "look up," only documented judgment-call formulas, same convention as
-  the Composite Score.
+- Its own tab (`src/components/OptionsLeanPanel.jsx` + `OptionsLeanHistoryPanel.jsx`, `src/lib/optionsLean.js` +
+  `optionsLeanHistory.js`) — moved out of the Terminal tab's grid into a dedicated space. Shows the Options Lean
+  for whichever ticker is currently loaded (load it from the Terminal tab first), plus a tracking section below
+  it.
+- **Options Lean** offers a heuristic read on options positioning — direction, a suggested strike band, and an
+  expiration window — built entirely from data this app already computes. **No options-chain data (real strikes,
+  open interest, implied volatility) is used anywhere in this app** — Finnhub's free tier doesn't include one, and
+  no paid provider was added for this — so there is nothing to "look up," only documented judgment-call formulas,
+  same convention as the Composite Score.
 - **Direction and Conviction** blend two legs, 50/50 (a missing leg falls back to 100% on the other):
   - **Short-term technicals** (`computeTechnicalLeanScore()`): moving-average position (25% — same clamp formulas
     as the Composite Score's Momentum sub-score, off the 50D/200D MAs), MACD(12,26,9) histogram (25% — expressed
@@ -288,6 +291,14 @@ standing free tier, just a short trial for new accounts.
   liquidity/theta window, not derived from this ticker's own data.
 - Same disclaimer as the rest of the app, stated explicitly on the panel: informational only, not a trade
   recommendation, not financial advice, not a substitute for your own research or a real options chain.
+- **Tracking**: one snapshot (score, direction, conviction) is recorded per ticker per day, in this browser's
+  `localStorage` (`tt_options_lean_history_v1`), whenever that ticker's Options Lean is computed in the Terminal
+  tab. Unlike the Composite Grade's Trends tab, there's no bulk background scan feeding this — history only
+  accumulates for tickers you've actually loaded, and re-loading the same ticker later the same day updates that
+  day's entry in place rather than adding a duplicate. The Options tab shows the last 10 snapshots for whichever
+  ticker is currently loaded, plus an "All Tracked Tickers" table (every ticker with any history, not just the
+  watchlist) comparing each one's current vs. previous lean with a ▲ more bullish / ▼ more bearish / – stable
+  read, same convention as the Trends tab's grade movers. Click any row to open that ticker in the Terminal tab.
 
 ## Screener &amp; Trends tabs
 
