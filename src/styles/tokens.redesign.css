@@ -1,0 +1,54 @@
+:root {
+  /* accent (was amber's job) */
+  --accent: #22d3a8;
+  --accent-strong: #17c398;
+  --accent-contrast: #04140f;
+
+  /* semantic finance colors */
+  --green: #22d38a;
+  --red: #ff5c5c;
+  --warn: #f5b942;
+  --cyan: #5dbaff;
+
+  /* surfaces */
+  --bg: #08090b;
+  --panel: #101215;
+  --panel-hover: #16191d;
+  --line: #22262b;
+  --line-strong: #33383f;
+
+  /* text */
+  --text: #eef1f4;
+  --muted: #8a919c;
+  --muted-2: #5c636d;
+
+  /* radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* type */
+  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
+
+  --text-xs: 10px;
+  --text-sm: 11px;
+  --text-base: 13px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --text-2xl: 30px;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.28);
+
+  /* legacy alias kept so any un-migrated selector doesn't break */
+  --amber: var(--warn);
+}
