@@ -55,6 +55,14 @@ export default function SnapshotPanel({ quote, profile, metrics, latestVolume, l
             label="52W Range"
             value={week52Low != null && week52High != null ? `${fmtPrice(week52Low)} — ${fmtPrice(week52High)}` : null}
           />
+          {week52Low != null && week52High != null && quote?.c != null && week52High > week52Low && (
+            <div className="range-track">
+              <span
+                className="range-marker"
+                style={{ left: `${Math.max(0, Math.min(100, ((quote.c - week52Low) / (week52High - week52Low)) * 100))}%` }}
+              />
+            </div>
+          )}
           <KVRow label="Market Cap" value={fmtMarketCapFromMillions(profile?.marketCapitalization)} />
           <KVRow label="Shares Out" value={fmtSharesFromMillions(profile?.shareOutstanding)} />
           <KVRow label="Volume" value={fmtVolume(latestVolume)} title="latest session volume" />

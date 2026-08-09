@@ -12,8 +12,8 @@ body {
 
 body {
   font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: var(--text-base);
+  line-height: 1.45;
 }
 
 #root {
@@ -21,44 +21,47 @@ body {
 }
 
 ::selection {
-  background: var(--amber);
-  color: var(--bg);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
 a {
-  color: var(--cyan);
+  color: var(--accent);
+  text-decoration: none;
 }
 
 a:hover {
-  color: var(--amber);
+  color: var(--accent-strong);
+  text-decoration: underline;
 }
 
 button,
 input,
 select {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-md);
 }
 
 button {
   cursor: pointer;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 6px 12px;
-  transition: none;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
 
 button:hover {
-  border-color: var(--amber);
-  color: var(--amber);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 button:active {
-  background: var(--line);
+  background: var(--panel-hover);
 }
 
 button:disabled {
@@ -71,20 +74,56 @@ button:disabled:hover {
   color: var(--text);
 }
 
+/* the app uses .amber on <button> elements to mean "primary CTA" (Save,
+   Add, Create List, ...) left over from the old amber-as-accent theme --
+   here amber is warning-only, so buttons keep the CTA meaning via accent
+   while non-button .amber usage (badges, warning text) stays amber */
+button.amber {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+button.amber:hover:not(:disabled) {
+  color: var(--accent-contrast);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+/* primary CTA look: buttons that are the form's submit action */
+.ticker-form button[type='submit'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+}
+
+.ticker-form button[type='submit']:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--accent-contrast);
+}
+
+.ticker-form button[type='submit']:disabled {
+  background: var(--panel);
+  color: var(--muted);
+  border-color: var(--line);
+}
+
 input,
 select {
-  padding: 6px 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
 }
 
 :focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 1px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ---------- utility color classes ---------- */
 
 .amber {
-  color: var(--amber);
+  color: var(--warn);
 }
 .green,
 .pos {
@@ -106,7 +145,7 @@ select {
 }
 
 .num-lg {
-  font-size: 20px;
+  font-size: var(--text-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -127,9 +166,9 @@ select {
     'snapshot fundamentals valuation'
     'technicals technicals catalysts'
     'peers peers peers';
-  gap: 1px;
-  background: var(--line);
-  border: 1px solid var(--line);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: transparent;
   flex: 1;
 }
 
@@ -176,34 +215,41 @@ select {
   grid-area: catalysts;
 }
 
-/* ---------- panel ---------- */
+/* ---------- panel (card) ---------- */
 
 .panel {
   background: var(--panel);
   border: 1px solid var(--line);
-  padding: 12px 14px 16px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  margin: var(--space-2) var(--space-3);
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.terminal-grid .panel {
+  margin: 0;
 }
 
 .panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--cyan);
+  color: var(--muted);
   font-weight: 600;
-  font-size: 12px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
-  margin-bottom: 10px;
+  font-size: var(--text-xs);
+  border-bottom: none;
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .panel-header .title::before {
-  content: '▸ ';
+  content: '';
 }
 
 /* ---------- loading cursor ---------- */
@@ -211,7 +257,7 @@ select {
 .cursor-blink {
   display: inline-block;
   width: 8px;
-  color: var(--amber);
+  color: var(--accent);
   animation: blink 1s steps(1) infinite;
 }
 
@@ -233,15 +279,15 @@ select {
   }
 }
 
-/* ---------- rows / kv ---------- */
+/* ---------- rows / kv (stat tiles) ---------- */
 
 .kv-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 3px 0;
-  border-bottom: 1px dotted var(--line);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .kv-row:last-child {
@@ -251,58 +297,76 @@ select {
 .kv-label {
   color: var(--muted);
   text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 0.03em;
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 
 .kv-value {
-  text-align: right;
-  font-weight: 600;
+  text-align: left;
+  font-size: var(--text-lg);
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .na {
-  color: var(--muted);
+  color: var(--muted-2);
   font-weight: 400;
+  font-size: var(--text-base);
 }
 
 /* ---------- header bar ---------- */
 
 .topbar {
   border-bottom: 1px solid var(--line);
-  background: var(--panel);
-  padding: 10px 16px;
+  background: var(--bg);
+  padding: var(--space-3) var(--space-4);
 }
 
 .topbar-row1 {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
 .brand {
-  color: var(--amber);
+  color: var(--text);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  font-size: 15px;
+  letter-spacing: 0.02em;
+  font-size: var(--text-lg);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.brand::before {
+  content: '';
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--accent);
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
 }
 
 .ticker-form {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .ticker-input {
-  width: 110px;
+  width: 130px;
   text-transform: uppercase;
   font-weight: 700;
   letter-spacing: 0.05em;
+  background: var(--panel);
+  border-radius: var(--radius-md);
 }
 
 .spacer {
@@ -310,36 +374,37 @@ select {
 }
 
 .gear-btn {
-  padding: 6px 10px;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
 }
 
 .topbar-row2 {
-  margin-top: 8px;
+  margin-top: var(--space-3);
   display: flex;
   align-items: baseline;
-  gap: 14px;
+  gap: var(--space-4);
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 
 .quote-symbol {
-  color: var(--amber);
+  color: var(--text);
   font-weight: 700;
 }
 
 .quote-price {
-  font-size: 18px;
+  font-size: var(--text-xl);
   font-weight: 700;
 }
 
 .data-age {
   color: var(--muted);
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .live-badge {
-  font-size: 10px;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   animation: live-pulse 2s ease-in-out infinite;
@@ -366,7 +431,7 @@ select {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.65);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -375,35 +440,37 @@ select {
 
 .modal {
   background: var(--panel);
-  border: 1px solid var(--amber);
-  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-5);
   min-width: 320px;
   max-width: 90vw;
 }
 
 .modal h2 {
   margin: 0 0 4px;
-  color: var(--cyan);
-  font-size: 13px;
+  color: var(--text);
+  font-size: var(--text-base);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .modal p {
   color: var(--muted);
-  font-size: 11px;
-  margin: 0 0 12px;
+  font-size: var(--text-sm);
+  margin: 0 0 var(--space-3);
 }
 
 .modal-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-4);
 }
 
 .modal-field label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--muted);
   text-transform: uppercase;
 }
@@ -411,7 +478,7 @@ select {
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .modal {
@@ -421,12 +488,12 @@ select {
 
 .held-badge {
   display: inline-block;
-  margin-left: 6px;
-  padding: 0 4px;
-  font-size: 9px;
+  margin-left: var(--space-2);
+  padding: 1px 8px;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   border: 1px solid currentColor;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   vertical-align: middle;
   white-space: nowrap;
 }
@@ -462,35 +529,37 @@ select {
 
 table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
 }
 
 th {
   text-align: left;
   color: var(--muted);
   text-transform: uppercase;
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
   font-weight: 600;
   border-bottom: 1px solid var(--line);
-  padding: 6px 8px;
+  padding: var(--space-2) var(--space-3);
   white-space: nowrap;
 }
 
 td {
-  padding: 6px 8px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line);
   vertical-align: top;
   white-space: nowrap;
 }
 
 tbody tr:hover {
-  background: rgba(255, 176, 0, 0.05);
+  background: var(--panel-hover);
 }
 
 .table-scroll {
   overflow-x: auto;
+  border-radius: var(--radius-md);
 }
 
 .table-scroll-tall {
@@ -505,14 +574,14 @@ tbody tr:hover {
 .sub {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 
 /* ---------- headlines ---------- */
 
 .headline {
-  padding: 6px 0;
-  border-bottom: 1px dotted var(--line);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .headline:last-child {
@@ -521,8 +590,8 @@ tbody tr:hover {
 
 .headline-time {
   color: var(--muted);
-  font-size: 10px;
-  margin-right: 6px;
+  font-size: var(--text-xs);
+  margin-right: var(--space-2);
 }
 
 .headline-title {
@@ -531,12 +600,13 @@ tbody tr:hover {
 }
 
 .headline-title:hover {
-  color: var(--amber);
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .headline-source {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 
 /* ---------- verdict badge ---------- */
@@ -545,24 +615,30 @@ tbody tr:hover {
   display: inline-block;
   padding: 3px 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  border: 1px solid currentColor;
+  letter-spacing: 0.02em;
+  font-size: var(--text-xs);
+  text-transform: none;
+  border-radius: var(--radius-pill);
+  border: none;
 }
 
 .verdict-up {
   color: var(--green);
+  background: var(--green-bg);
 }
 .verdict-down {
   color: var(--red);
+  background: var(--red-bg);
 }
 .verdict-mixed {
-  color: var(--amber);
+  color: var(--warn);
+  background: var(--warn-bg);
 }
 
 .verdict-inputs {
-  margin-top: 6px;
+  margin-top: var(--space-2);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-sm);
 }
 
 /* ---------- portfolio form ---------- */
@@ -570,18 +646,19 @@ tbody tr:hover {
 .portfolio-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
 .add-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 8px;
-  background: rgba(93, 217, 255, 0.04);
+  gap: var(--space-2);
+  background: var(--panel-hover);
   border: 1px solid var(--line);
-  padding: 12px;
-  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .add-form-field {
@@ -591,7 +668,7 @@ tbody tr:hover {
 }
 
 .add-form-field label {
-  font-size: 10px;
+  font-size: var(--text-xs);
   color: var(--muted);
   text-transform: uppercase;
 }
@@ -599,13 +676,13 @@ tbody tr:hover {
 .add-form-actions {
   grid-column: 1 / -1;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: flex-end;
 }
 
 .icon-btn {
-  padding: 3px 8px;
-  font-size: 11px;
+  padding: 4px 10px;
+  font-size: var(--text-sm);
 }
 
 .add-to-list-wrap {
@@ -618,24 +695,26 @@ tbody tr:hover {
   top: 100%;
   right: 0;
   z-index: 50;
-  margin-top: 4px;
+  margin-top: var(--space-2);
   min-width: 160px;
   max-height: 240px;
   overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
 .add-to-list-menu button {
   text-align: left;
   border: none;
+  border-radius: 0;
   border-bottom: 1px solid var(--line);
   background: transparent;
-  padding: 6px 10px;
-  font-size: 11px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 
@@ -644,42 +723,45 @@ tbody tr:hover {
 }
 
 .add-to-list-menu button:hover {
-  background: var(--line);
+  background: var(--panel-hover);
+  border-color: var(--line);
+  color: var(--text);
 }
 
 .add-to-list-empty {
-  padding: 6px 10px;
-  font-size: 11px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
 }
 
 .add-to-list-flash {
   position: absolute;
   top: 100%;
   right: 0;
-  margin-top: 4px;
-  font-size: 10px;
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
   white-space: nowrap;
   background: var(--panel);
   border: 1px solid var(--line);
-  padding: 3px 6px;
+  border-radius: var(--radius-md);
+  padding: 4px 8px;
 }
 
 .portfolio-footer td {
-  border-top: 2px solid var(--line);
+  border-top: 2px solid var(--line-strong);
   border-bottom: none;
   font-weight: 700;
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .footnote {
   color: var(--muted);
-  font-size: 10px;
-  margin-top: 6px;
+  font-size: var(--text-xs);
+  margin-top: var(--space-2);
 }
 
 .empty-state {
   color: var(--muted);
-  padding: 16px 0;
+  padding: var(--space-4) 0;
   text-align: center;
 }
 
@@ -688,14 +770,14 @@ tbody tr:hover {
 .score-strip {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .score-main-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 24px;
+  gap: var(--space-5);
 }
 
 .score-grade-box {
@@ -704,7 +786,7 @@ tbody tr:hover {
   align-items: center;
   gap: 4px;
   min-width: 120px;
-  padding-right: 20px;
+  padding-right: var(--space-4);
   border-right: 1px solid var(--line);
 }
 
@@ -715,18 +797,19 @@ tbody tr:hover {
 }
 
 .score-signal {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 2px 8px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 10px;
   border: 1px solid currentColor;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
 }
 
 .score-tiles {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 220px;
 }
 
@@ -739,32 +822,70 @@ tbody tr:hover {
 }
 
 .score-tile-value {
-  font-size: 26px;
+  font-size: var(--text-2xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
+.score-bar-track {
+  display: block;
+  width: 100%;
+  max-width: 90px;
+  height: 4px;
+  background: var(--panel-raised);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.score-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--red), var(--warn), var(--green));
+}
+
+.range-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--red), var(--warn), var(--green));
+  margin: var(--space-2) 0;
+}
+
+.range-marker {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 12px;
+  background: var(--text);
+  border-radius: 2px;
+  transform: translateX(-50%);
+}
+
 .score-tile-sub {
-  font-size: 10px;
+  font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  color: var(--muted);
 }
 
 .score-breakdown {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(150px, 1fr));
-  gap: 8px 20px;
+  gap: var(--space-2) var(--space-5);
   border-left: 1px solid var(--line);
-  padding-left: 20px;
+  padding-left: var(--space-5);
   min-width: 320px;
 }
 
 .sub-header {
   display: block;
-  font-size: 10px;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   margin-bottom: 4px;
+  color: var(--muted);
 }
 
 /* ---------- full-width tab panels (screener / trends) ---------- */
@@ -779,41 +900,43 @@ th.sortable {
 }
 
 th.sortable:hover {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 /* ---------- tab bar ---------- */
 
 .tab-bar {
   display: flex;
+  gap: var(--space-1);
   border-bottom: 1px solid var(--line);
-  background: var(--panel);
+  background: var(--bg);
+  padding: 0 var(--space-4);
   overflow-x: auto;
 }
 
 .tab-button {
   background: transparent;
   border: none;
-  border-right: 1px solid var(--line);
   border-radius: 0;
-  padding: 9px 20px;
+  padding: var(--space-3) var(--space-4);
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  position: relative;
 }
 
 .tab-button:hover {
-  color: var(--amber);
+  color: var(--text);
 }
 
 .tab-button.active {
-  color: var(--amber);
-  background: var(--bg);
-  box-shadow: inset 0 -2px 0 var(--amber);
+  color: var(--accent);
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 /* ---------- chart panel ---------- */
@@ -831,8 +954,8 @@ th.sortable:hover {
   z-index: 40;
   display: flex;
   align-items: center;
-  height: 26px;
-  background: var(--panel);
+  height: 32px;
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
@@ -850,19 +973,20 @@ th.sortable:hover {
 .ticker-tape-row {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
 }
 
 .ticker-tape-item {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 14px;
-  background: transparent;
-  border: none;
-  border-right: 1px solid var(--line);
-  border-radius: 0;
-  font-size: 11px;
+  height: 24px;
+  padding: 0 var(--space-3);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
   font-family: var(--font-mono);
   white-space: nowrap;
   cursor: pointer;
@@ -870,11 +994,12 @@ th.sortable:hover {
 }
 
 .ticker-tape-item:hover {
-  color: var(--amber);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .ticker-tape-symbol {
-  color: var(--cyan);
+  color: var(--text);
   font-weight: 700;
 }
 
@@ -892,15 +1017,16 @@ th.sortable:hover {
   right: 0;
   top: 0;
   bottom: 0;
-  padding: 0 10px;
-  background: var(--panel);
+  padding: 0 var(--space-3);
+  background: var(--bg);
   border: none;
+  border-radius: 0;
   border-left: 1px solid var(--line);
   color: var(--muted);
 }
 
 .ticker-tape-toggle:hover {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .ticker-tape-collapsed {
@@ -909,16 +1035,16 @@ th.sortable:hover {
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 3px 10px;
-  background: var(--panel);
+  gap: var(--space-3);
+  padding: 4px var(--space-3);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
+  font-size: var(--text-sm);
 }
 
 .ticker-tape-collapsed button {
-  padding: 2px 8px;
-  font-size: 11px;
+  padding: 3px 10px;
+  font-size: var(--text-sm);
 }
 
 /* ---------- flash on tick ---------- */
@@ -933,7 +1059,7 @@ th.sortable:hover {
 
 @keyframes flash-up {
   0% {
-    background: rgba(0, 217, 100, 0.4);
+    background: rgba(34, 211, 138, 0.35);
   }
   100% {
     background: transparent;
@@ -942,7 +1068,7 @@ th.sortable:hover {
 
 @keyframes flash-down {
   0% {
-    background: rgba(255, 65, 54, 0.4);
+    background: rgba(255, 92, 92, 0.35);
   }
   100% {
     background: transparent;
@@ -959,7 +1085,7 @@ th.sortable:hover {
 /* ---------- market session badge ---------- */
 
 .market-session {
-  font-size: 10px;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.05em;
   white-space: nowrap;
@@ -984,19 +1110,21 @@ th.sortable:hover {
 .horizon-selector {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  margin: 0 var(--space-3) var(--space-3);
 }
 
 .horizon-chip {
-  padding: 4px 12px;
-  font-size: 11px;
+  padding: 5px 14px;
+  font-size: var(--text-sm);
   font-weight: 700;
+  border-radius: var(--radius-pill);
 }
 
 .horizon-chip.active {
-  border-color: var(--amber);
-  color: var(--amber);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
 /* ---------- recently viewed ---------- */
@@ -1005,25 +1133,28 @@ th.sortable:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--line);
 }
 
 .recently-viewed-label {
-  font-size: 11px;
-  margin-right: 2px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  margin-right: 4px;
 }
 
 .recently-viewed-chip {
-  padding: 3px 9px;
-  font-size: 11px;
+  padding: 4px 12px;
+  font-size: var(--text-sm);
   font-weight: 700;
+  border-radius: var(--radius-pill);
 }
 
 .recently-viewed-chip.active {
-  border-color: var(--amber);
-  color: var(--amber);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
 /* ---------- compare ---------- */
@@ -1034,5 +1165,5 @@ th.sortable:hover {
 }
 
 .compare-col-ticker:hover {
-  color: var(--amber);
+  color: var(--accent);
 }
