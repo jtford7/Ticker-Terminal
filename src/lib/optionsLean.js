@@ -29,28 +29,57 @@ function weightedAverage(parts) {
 // move in the underlying (there's no live options price feed in this app,
 // so the underlying's own day move stands in for "has the option moved
 // today" -- that move is what actually drives an option's short-term
-// value). Weights (MA 35% / MACD 30% / RSI 20% / day move 15%) are a
-// judgment call, not backtested; each missing input is dropped and the rest
-// renormalized rather than failing the whole leg.
-export function computeTechnicalLeanScore({ pctAboveMA50, pctAboveMA200, macd, price, todayChangePct, rsi14 }) {
+// value). Weights (MA 25% / MACD 25% / RSI 15% / RS vs SPY 20% / day move
+// 15%) are a judgment call, not backtested; each missing input is dropped
+// and the rest renormalized rather than failing the whole leg.
+//
+// MACD and today's move are both normalized against this ticker's own ATR%
+// (realized volatility) rather than raw price -- without that, a
+// high-volatility ticker's histogram/price ratio or day-over-day % change
+// routinely dwarfs a low-volatility ticker's, so the same raw score meant
+// very different things ticker to ticker. Expressing both "in ATRs"
+// (how many typical days' worth of range did this represent) makes the
+// score comparable across tickers. Falls back to unnormalized price-based
+// scaling if ATR% isn't available for this ticker (same n/a-degrade
+// convention as elsewhere), rather than dropping the input outright.
+export function computeTechnicalLeanScore({
+  pctAboveMA50,
+  pctAboveMA200,
+  macd,
+  price,
+  todayChangePct,
+  rsi14,
+  rsVsSpy,
+  atrPct,
+}) {
   const ma50Score = pctAboveMA50 != null ? clamp(50 + pctAboveMA50 * 3) : null;
   const ma200Score = pctAboveMA200 != null ? clamp(50 + pctAboveMA200 * 2) : null;
   const maScore = ma50Score != null || ma200Score != null ? weightedAverage([[ma50Score, 1], [ma200Score, 1]]) : null;
 
+  const atrAbs = atrPct != null && price ? (atrPct / 100) * price : null;
   const histPct = macd?.histogram != null && price ? (macd.histogram / price) * 100 : null;
-  const macdScore = histPct != null ? clamp(50 + histPct * 50) : null;
+  const histInAtrs = macd?.histogram != null && atrAbs ? macd.histogram / atrAbs : null;
+  const macdScore =
+    histInAtrs != null ? clamp(50 + histInAtrs * 20) : histPct != null ? clamp(50 + histPct * 50) : null;
   const macdExpanding =
     macd?.histogram != null && macd?.prevHistogram != null ? Math.abs(macd.histogram) > Math.abs(macd.prevHistogram) : null;
 
   const rsiScore = rsi14 != null ? clamp(rsi14) : null;
   const rsiExtreme = rsi14 != null ? (rsi14 >= 70 ? 'OVERBOUGHT' : rsi14 <= 30 ? 'OVERSOLD' : null) : null;
 
-  const dayMoveScore = todayChangePct != null ? clamp(50 + todayChangePct * 5) : null;
+  const moveInAtrs = todayChangePct != null && atrPct ? todayChangePct / atrPct : null;
+  const dayMoveScore =
+    moveInAtrs != null ? clamp(50 + moveInAtrs * 15) : todayChangePct != null ? clamp(50 + todayChangePct * 5) : null;
+
+  // Same formula as the Composite Score's Momentum sub-score (scoring.js)
+  // -- outperformance vs SPY over the trailing 3M.
+  const rsScore = rsVsSpy != null ? clamp(50 + rsVsSpy * 2) : null;
 
   const weighted = [
-    [maScore, 0.35],
-    [macdScore, 0.3],
-    [rsiScore, 0.2],
+    [maScore, 0.25],
+    [macdScore, 0.25],
+    [rsiScore, 0.15],
+    [rsScore, 0.2],
     [dayMoveScore, 0.15],
   ];
   const inputCount = weighted.filter(([v]) => v != null).length;
@@ -65,12 +94,16 @@ export function computeTechnicalLeanScore({ pctAboveMA50, pctAboveMA200, macd, p
       maScore,
       macdHistogram: macd?.histogram ?? null,
       macdHistPct: histPct,
+      macdHistInAtrs: histInAtrs,
       macdScore,
       macdExpanding,
       rsi14,
       rsiScore,
       rsiExtreme,
+      rsVsSpy,
+      rsScore,
       todayChangePct,
+      moveInAtrs,
       dayMoveScore,
     },
   };
@@ -172,6 +205,8 @@ export function computeOptionsLean({ technicals, quality, value, price, todayCha
     price,
     todayChangePct,
     rsi14: technicals?.rsi14,
+    rsVsSpy: technicals?.rsVsSpy,
+    atrPct: technicals?.atrPct,
   });
   const financialLean = computeFinancialLeanScore({ quality, value });
 

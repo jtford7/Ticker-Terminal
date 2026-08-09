@@ -27,7 +27,7 @@ export default function OptionsLeanPanel({ lean, loading }) {
             <span className="kv-label">Direction</span>
             <span
               className={`kv-value ${signalColorClass(BIAS_SIGNAL_CLASS[bias])}`}
-              title="50% short-term technicals (moving averages, MACD, RSI, today's move) blended with 50% long-term financials (the existing Quality + Value scores) -- >=55 call lean, <=45 put lean, in between neutral."
+              title="50% short-term technicals (moving averages, MACD, RSI, RS vs SPY, today's move) blended with 50% long-term financials (the existing Quality + Value scores) -- >=55 call lean, <=45 put lean, in between neutral."
             >
               {BIAS_LABEL[bias]}
             </span>
@@ -40,12 +40,12 @@ export default function OptionsLeanPanel({ lean, loading }) {
           />
 
           <div style={{ marginTop: 10 }}>
-            <span className="cyan sub-header">SHORT-TERM TECHNICALS ({technicalLean?.inputCount ?? 0}/{technicalLean?.maxInputs ?? 4})</span>
+            <span className="cyan sub-header">SHORT-TERM TECHNICALS ({technicalLean?.inputCount ?? 0}/{technicalLean?.maxInputs ?? 5})</span>
             <KVRow
               label="Moving Averages"
               value={ti.maScore != null ? Math.round(ti.maScore) : null}
               colorClass={scoreColorClass(ti.maScore)}
-              title="35% of the technical leg: clamp(50 + %-above-50D×3) and clamp(50 + %-above-200D×2), averaged -- same formulas as the Composite Score's Momentum sub-score."
+              title="25% of the technical leg: clamp(50 + %-above-50D×3) and clamp(50 + %-above-200D×2), averaged -- same formulas as the Composite Score's Momentum sub-score."
             />
             <KVRow
               label="MACD (12,26,9)"
@@ -55,19 +55,25 @@ export default function OptionsLeanPanel({ lean, loading }) {
                   : null
               }
               colorClass={scoreColorClass(ti.macdScore)}
-              title="30% of the technical leg: histogram (12/26-day EMA spread minus its own 9-day EMA signal line) as a % of price, scaled into a 0-100 score. Positive & expanding = upward momentum accelerating; negative & expanding = downward momentum accelerating; contracting = the two averages converging, i.e. momentum fading either way."
+              title="25% of the technical leg: histogram (12/26-day EMA spread minus its own 9-day EMA signal line), expressed in units of this ticker's own 14-day ATR (so a high- and low-volatility ticker with the 'same size' histogram relative to their own typical range score the same). Positive & expanding = upward momentum accelerating; negative & expanding = downward momentum accelerating; contracting = the two averages converging, i.e. momentum fading either way."
             />
             <KVRow
               label="RSI (14)"
               value={ti.rsi14 != null ? `${Math.round(ti.rsi14)}${ti.rsiExtreme ? ` (${ti.rsiExtreme})` : ''}` : null}
               colorClass={scoreColorClass(ti.rsiScore)}
-              title="20% of the technical leg, used directly as a 0-100 score (>50 favors calls, <50 favors puts). Above 70 or below 30 is flagged overbought/oversold -- a caution on reversal risk, not a sign flip."
+              title="15% of the technical leg, used directly as a 0-100 score (>50 favors calls, <50 favors puts). Above 70 or below 30 is flagged overbought/oversold -- a caution on reversal risk, not a sign flip."
+            />
+            <KVRow
+              label="RS vs SPY (3M)"
+              value={fmtPct(ti.rsVsSpy)}
+              colorClass={scoreColorClass(ti.rsScore)}
+              title="20% of the technical leg: this ticker's 3M return minus SPY's 3M return -- same formula as the Composite Score's Momentum sub-score, is this outperforming the broad market."
             />
             <KVRow
               label="Today's Move"
               value={fmtPct(ti.todayChangePct)}
               colorClass={scoreColorClass(ti.dayMoveScore)}
-              title="15% of the technical leg: today's % change in the underlying (there's no live options price feed in this app, so the underlying's own day move stands in for the option's move). A single day is noisy, hence the smaller weight."
+              title="15% of the technical leg: today's % change in the underlying, expressed in units of this ticker's own ATR% (there's no live options price feed in this app, so the underlying's own day move stands in for the option's move). A single day is noisy, hence the smaller weight."
             />
           </div>
 
@@ -127,13 +133,15 @@ export default function OptionsLeanPanel({ lean, loading }) {
           </div>
 
           <p className="footnote" style={{ marginTop: 10 }}>
-            Built entirely from data already in this app — no options-chain data source (real strikes, open
-            interest, implied volatility) is used anywhere. Direction blends short-term technicals (moving
-            averages, MACD, RSI, today's move) 50/50 with long-term financials (the Composite Score's Quality +
-            Value) — each missing input is dropped and the rest re-weighted, same convention as the Composite
-            Score. The strike band and expiration window are documented rules of thumb, not backtested.
-            Informational only — not a trade recommendation, not financial advice, and not a substitute for your
-            own research or a real options chain.
+            Built entirely from data already in this app — <strong>no options-chain data source (real strikes,
+            open interest, implied volatility, skew, put/call ratio) is used anywhere</strong>, so this cannot tell
+            you whether the option itself is expensive or illiquid at the suggested strike. Direction blends
+            short-term technicals (moving averages, MACD and today's move both normalized by this ticker's own
+            ATR%, RSI, RS vs SPY) 50/50 with long-term financials (the Composite Score's Quality + Value) — each
+            missing input is dropped and the rest re-weighted, same convention as the Composite Score. The strike
+            band and expiration window are volatility-scaled rules of thumb (ATR-based, not implied-volatility- or
+            expected-move-based), not backtested. Informational only — not a trade recommendation, not financial
+            advice, and not a substitute for your own research or a real options chain.
           </p>
         </>
       )}

@@ -259,16 +259,18 @@ standing free tier, just a short trial for new accounts.
   added for this — so there is nothing to "look up," only documented judgment-call formulas, same convention as
   the Composite Score.
 - **Direction and Conviction** blend two legs, 50/50 (a missing leg falls back to 100% on the other):
-  - **Short-term technicals** (`computeTechnicalLeanScore()`): moving-average position (35% — same clamp formulas
-    as the Composite Score's Momentum sub-score, off the 50D/200D MAs), MACD(12,26,9) histogram as a % of price
-    (30% — positive & widening means upward momentum is accelerating, negative & widening the same to the
-    downside, and a shrinking histogram either way means the two averages are converging, i.e. momentum fading),
-    RSI(14) used directly as a 0-100 score (20% — above 70/below 30 flagged overbought/oversold as a
-    reversal-risk caution, not a sign flip), and today's % change in the underlying (15% — there's no live
-    options price feed in this app, so the underlying's own day move stands in as "has this moved today"; a
-    single day is noisy, hence the smaller weight). RSI(14) and MACD are newly computed in
-    `src/lib/technicals.js` (Wilder's smoothing for RSI, standard 12/26/9 EMA for MACD) alongside the moving
-    averages already used elsewhere.
+  - **Short-term technicals** (`computeTechnicalLeanScore()`): moving-average position (25% — same clamp formulas
+    as the Composite Score's Momentum sub-score, off the 50D/200D MAs), MACD(12,26,9) histogram (25% — expressed
+    in units of this ticker's own 14-day ATR rather than raw price, so a high- and low-volatility ticker with the
+    "same size" histogram relative to their own typical range score the same; positive & widening means upward
+    momentum is accelerating, negative & widening the same to the downside, and a shrinking histogram either way
+    means the two averages are converging, i.e. momentum fading), RSI(14) used directly as a 0-100 score (15% —
+    above 70/below 30 flagged overbought/oversold as a reversal-risk caution, not a sign flip), RS vs SPY over the
+    trailing 3M (20% — same formula as the Composite Score's Momentum sub-score, is this ticker outperforming the
+    broad market), and today's % change in the underlying (15% — also ATR-normalized; there's no live options
+    price feed in this app, so the underlying's own day move stands in as "has this moved today"; a single day is
+    noisy, hence the smaller weight). RSI(14) and MACD are computed in `src/lib/technicals.js` (Wilder's smoothing
+    for RSI, standard 12/26/9 EMA for MACD) alongside the moving averages and RS-vs-SPY already used elsewhere.
   - **Long-term financials**: the same Quality and Value scores shown in the Composite Score panel (revenue
     growth, margins, ROE, debt/equity, and P/E, P/S, PEG, P/FCF vs. the ticker's own 5-year history), averaged
     equally — not a separate fundamentals model, reused as-is.
