@@ -15,6 +15,11 @@ function ScoreTile({ label, score, sublabel, na, inputCount, maxInputs }) {
           {score != null ? Math.round(score) : <span className="na">n/a</span>}
         </span>
       )}
+      {!na && score != null && (
+        <span className="score-bar-track">
+          <span className="score-bar-fill" style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
+        </span>
+      )}
       {sublabel && <span className="score-tile-sub muted">{sublabel}</span>}
       {!na && inputCount != null && maxInputs != null && (
         <span

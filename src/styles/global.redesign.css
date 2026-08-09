@@ -827,6 +827,42 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.score-bar-track {
+  display: block;
+  width: 100%;
+  max-width: 90px;
+  height: 4px;
+  background: var(--panel-raised);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.score-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--red), var(--warn), var(--green));
+}
+
+.range-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--red), var(--warn), var(--green));
+  margin: var(--space-2) 0;
+}
+
+.range-marker {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 12px;
+  background: var(--text);
+  border-radius: 2px;
+  transform: translateX(-50%);
+}
+
 .score-tile-sub {
   font-size: var(--text-xs);
   text-transform: uppercase;
