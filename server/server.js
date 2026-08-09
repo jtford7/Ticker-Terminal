@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getOptionsChain } from './marketdata.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -58,6 +59,77 @@ app.get('/api/candles', async (req, res) => {
     });
   } catch (err) {
     res.status(502).json({ error: 'proxy_failure', message: String(err?.message || err) });
+  }
+});
+
+// MarketData.app options chain -- proxied server-side both because the
+// token (MARKETDATA_TOKEN) must never reach the browser, and to keep the
+// request shape/validation in one place (server/marketdata.js). Requires
+// MARKETDATA_TOKEN to be set in the server's environment; there's no
+// account-level free tier assumption here the way there is for Finnhub, so
+// this route is inert (returns 500) until that's configured.
+const OPTIONS_SIDE_WHITELIST = new Set(['call', 'put']);
+const OPTIONS_RANGE_WHITELIST = new Set(['itm', 'otm', 'all']);
+const OPTIONS_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+app.get('/api/options/chain/:underlying', async (req, res) => {
+  const underlying = String(req.params.underlying || '').toUpperCase();
+  if (!SYMBOL_RE.test(underlying)) {
+    return res.status(400).json({ error: 'invalid_symbol' });
+  }
+
+  const { dte, expiration, side, range, strike, delta, weekly, monthly, quarterly, minOpenInterest, minVolume, maxBidAskSpreadPct, strikeLimit, date } =
+    req.query;
+
+  if (side !== undefined && !OPTIONS_SIDE_WHITELIST.has(side)) {
+    return res.status(400).json({ error: 'invalid_side' });
+  }
+  if (range !== undefined && !OPTIONS_RANGE_WHITELIST.has(range)) {
+    return res.status(400).json({ error: 'invalid_range' });
+  }
+  if (date !== undefined && !OPTIONS_DATE_RE.test(date)) {
+    return res.status(400).json({ error: 'invalid_date' });
+  }
+
+  try {
+    const { raw, contracts } = await getOptionsChain({
+      underlying,
+      dte,
+      expiration,
+      side,
+      range,
+      strike,
+      delta,
+      weekly: weekly === undefined ? undefined : weekly === 'true',
+      monthly: monthly === undefined ? undefined : monthly === 'true',
+      quarterly: quarterly === undefined ? undefined : quarterly === 'true',
+      minOpenInterest,
+      minVolume,
+      maxBidAskSpreadPct,
+      strikeLimit,
+      date,
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json({ underlying, raw, contracts });
+  } catch (err) {
+    // Sanitized, known error messages only -- never relay a raw caught
+    // error here (unlike the other proxies below), since this is the one
+    // route whose request carries a bearer token and we don't want an
+    // unexpected error shape to end up echoing anything token-adjacent.
+    const message = String(err?.message || '');
+    if (message === 'MARKETDATA_TOKEN is not configured') {
+      return res.status(500).json({ error: 'server_misconfigured' });
+    }
+    if (message === 'invalid_underlying') {
+      return res.status(400).json({ error: 'invalid_symbol' });
+    }
+    if (message.startsWith('marketdata_http_')) {
+      return res.status(502).json({ error: 'upstream_error', status: message.replace('marketdata_http_', '') });
+    }
+    if (message.startsWith('marketdata_error:')) {
+      return res.status(502).json({ error: 'upstream_error', message: message.replace('marketdata_error: ', '') });
+    }
+    return res.status(502).json({ error: 'proxy_failure' });
   }
 });
 

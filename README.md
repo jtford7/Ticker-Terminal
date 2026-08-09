@@ -300,6 +300,45 @@ standing free tier, just a short trial for new accounts.
   watchlist) comparing each one's current vs. previous lean with a ▲ more bullish / ▼ more bearish / – stable
   read, same convention as the Trends tab's grade movers. Click any row to open that ticker in the Terminal tab.
 
+### MarketData.app options chain (backend only, not yet wired into the UI)
+
+- `server/marketdata.js` exports `getOptionsChain()`, a server-side-only function that calls MarketData.app's
+  `GET /v1/options/chain/{underlying}/` and returns `{ raw, contracts }` — the raw upstream response plus a
+  normalized `contracts` array (one object per contract, reshaped from MarketData.app's parallel-array response)
+  with `optionSymbol, expiration, side, strike, dte, bid, mid, ask, last, volume, openInterest, iv, delta, gamma,
+  theta, vega, inTheMoney, underlyingPrice`. `server/server.js` exposes it as `GET /api/options/chain/:underlying`,
+  accepting `dte`, `expiration`, `side`, `range`, `strike`, `delta`, `weekly`, `monthly`, `quarterly`,
+  `minOpenInterest`, `minVolume`, `maxBidAskSpreadPct`, `strikeLimit`, and `date` (historical end-of-day chain) as
+  query params, passed straight through to MarketData.app.
+- **This is real options-chain data (strikes, open interest, volume, implied volatility, greeks)** — unlike
+  everything else in the Options tab, which is a heuristic built entirely from stock-market data because no
+  options-chain source was available. It requires a paid MarketData.app API token, so it's a deliberate,
+  self-contained addition rather than something the rest of the app depends on: nothing else in this app calls it
+  yet, and Options Lean's existing ATR-based strike/expiration logic is untouched.
+- **Setup**: set `MARKETDATA_TOKEN` in the server's environment (Render: Settings → Environment; locally, export it
+  before `npm run dev`/`npm start` — this project doesn't use a dotenv loader, so a `.env` file isn't read
+  automatically). See `.env.example`. Without it, the route returns `500 {"error":"server_misconfigured"}` rather
+  than failing at startup — same "degrade instead of crash" convention as every other data source in this app.
+- The token is read server-side only (`process.env.MARKETDATA_TOKEN`) and sent as an `Authorization: Bearer`
+  header to MarketData.app — it never reaches the browser, and error responses are sanitized to a small fixed set
+  of messages so an unexpected upstream failure can't accidentally echo anything token-adjacent back to the
+  client.
+- Example — SPY, 30 DTE, both calls and puts, 20 closest ATM strikes, min open interest 500, min volume 100:
+  ```js
+  // server-side, e.g. from another server/ module
+  import { getOptionsChain } from './marketdata.js';
+  const { contracts } = await getOptionsChain({
+    underlying: 'SPY',
+    dte: 30,
+    strikeLimit: 20,
+    minOpenInterest: 500,
+    minVolume: 100,
+  });
+  ```
+  ```bash
+  curl "http://localhost:8787/api/options/chain/SPY?dte=30&strikeLimit=20&minOpenInterest=500&minVolume=100"
+  ```
+
 ## Screener &amp; Trends tabs
 
 - **Screener**: maintain a watchlist (persisted to `localStorage` under `tt_watchlist_v1`), then
