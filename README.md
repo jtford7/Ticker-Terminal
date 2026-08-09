@@ -252,6 +252,9 @@ standing free tier, just a short trial for new accounts.
 
 ## Options tab
 
+*(Full formulas, weights, and file map: [`docs/options-lean.md`](docs/options-lean.md) — this section is the
+user-facing summary.)*
+
 - Its own tab (`src/components/OptionsLeanPanel.jsx` + `OptionsLeanHistoryPanel.jsx`, `src/lib/optionsLean.js` +
   `optionsLeanHistory.js`) — moved out of the Terminal tab's grid into a dedicated space. Shows the Options Lean
   for whichever ticker is currently loaded (load it from the Terminal tab first), plus a tracking section below
