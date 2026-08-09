@@ -1,8 +1,8 @@
 :root {
-  /* accent (was amber's job) — teal, matches reference app's --teal exactly */
-  --accent: #00c896;
-  --accent-strong: #00b386;
-  --accent-contrast: #0b0d10;
+  /* accent (was amber's job) — UNC Carolina Blue */
+  --accent: #7bafd4;
+  --accent-strong: #4f9bc9;
+  --accent-contrast: #0b1220;
 
   /* semantic finance colors — pulled 1:1 from the reference app's tokens */
   --green: #3fb950;
