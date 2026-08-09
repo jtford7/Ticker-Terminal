@@ -256,11 +256,25 @@ standing free tier, just a short trial for new accounts.
   heuristic read on options positioning — direction, a suggested strike band, and an expiration window — built
   entirely from data this app already computes. **No options-chain data (real strikes, open interest, implied
   volatility) is used anywhere in this app** — Finnhub's free tier doesn't include one, and no paid provider was
-  added for this — so there is nothing to "look up," only a documented rule-of-thumb band, same convention as the
-  Composite Score.
-- **Direction** reuses the Composite Score's Signal (`computeSignal()`): BUY → call lean, SELL → put lean, HOLD →
-  neutral. It is not a separate model and inherits every limitation of the Grade underneath it. **Conviction**
-  (Low/Medium/High) is just how far the Grade's score sits from the neutral 50 midpoint.
+  added for this — so there is nothing to "look up," only documented judgment-call formulas, same convention as
+  the Composite Score.
+- **Direction and Conviction** blend two legs, 50/50 (a missing leg falls back to 100% on the other):
+  - **Short-term technicals** (`computeTechnicalLeanScore()`): moving-average position (35% — same clamp formulas
+    as the Composite Score's Momentum sub-score, off the 50D/200D MAs), MACD(12,26,9) histogram as a % of price
+    (30% — positive & widening means upward momentum is accelerating, negative & widening the same to the
+    downside, and a shrinking histogram either way means the two averages are converging, i.e. momentum fading),
+    RSI(14) used directly as a 0-100 score (20% — above 70/below 30 flagged overbought/oversold as a
+    reversal-risk caution, not a sign flip), and today's % change in the underlying (15% — there's no live
+    options price feed in this app, so the underlying's own day move stands in as "has this moved today"; a
+    single day is noisy, hence the smaller weight). RSI(14) and MACD are newly computed in
+    `src/lib/technicals.js` (Wilder's smoothing for RSI, standard 12/26/9 EMA for MACD) alongside the moving
+    averages already used elsewhere.
+  - **Long-term financials**: the same Quality and Value scores shown in the Composite Score panel (revenue
+    growth, margins, ROE, debt/equity, and P/E, P/S, PEG, P/FCF vs. the ticker's own 5-year history), averaged
+    equally — not a separate fundamentals model, reused as-is.
+  - The blended score maps to a lean at ≥55 (call), ≤45 (put), in between (neutral) — a judgment-call threshold,
+    not backtested. **Conviction** (Low/Medium/High) is how far that blended score sits from the neutral 50
+    midpoint, not a probability.
 - **Suggested strike band** scales off the ticker's own 14-day ATR% (the same realized-volatility figure shown in
   Technicals): 1.5× ATR%, clamped to a 3-20% offset, split 0.6×-1.4× around that midpoint into a range rather than
   a single number. This is a volatility-scaled rule of thumb, not a delta or probability computed from a real

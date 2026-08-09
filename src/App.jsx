@@ -39,7 +39,6 @@ import { recordRecentlyViewed, loadRecentlyViewed } from './lib/recentlyViewed.j
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 import { loadScoreWeights, saveScoreWeights } from './lib/scoreWeights.js';
-import { computeSignal } from './lib/gradeDisplay.js';
 import { computeOptionsLean } from './lib/optionsLean.js';
 import { daysBetween } from './lib/format.js';
 
@@ -327,10 +326,11 @@ export default function App() {
   const nextEarnings = data.earnings?.earningsCalendar?.[0] || null;
   const daysToEarnings = nextEarnings ? daysBetween(new Date(), nextEarnings.date) : null;
   const optionsLean = computeOptionsLean({
-    signal: computeSignal(overallGrade.letter),
-    gradeScore: overallGrade.score,
-    atrPct: data.technicals?.atrPct,
+    technicals: data.technicals,
+    quality: qualityScore,
+    value: valueScore,
     price: displayQuote?.c,
+    todayChangePct: displayQuote?.dp,
     daysToEarnings,
   });
 

@@ -1,35 +1,108 @@
 // "Options Lean" -- a heuristic read on options positioning built entirely
-// from data this app already computes (Composite Grade, ATR%, next earnings
-// date). No options-chain data (strikes, open interest, implied volatility)
-// is used because no free-tier API this app relies on provides one -- so
-// there is no real strike/expiration to "look up," only a documented
-// judgment-call band, same convention as scoring.js. Informational only --
-// not a trade recommendation, and never presented as if pulled from a real
-// chain.
+// from data this app already computes: short-term technicals (moving
+// averages, MACD, RSI, today's move) blended with long-term financials
+// (the existing Quality/Value scores), plus ATR% and next-earnings date for
+// the strike band and expiration window. No options-chain data (real
+// strikes, open interest, implied volatility) is used because no free-tier
+// API this app relies on provides one -- so there is no real strike/expiry
+// to "look up," only documented judgment-call formulas, same convention as
+// scoring.js. Informational only -- not a trade recommendation, and never
+// presented as if pulled from a real chain.
 
-function clamp(v, lo, hi) {
+function clamp(v, lo = 0, hi = 100) {
   return Math.min(hi, Math.max(lo, v));
 }
 
-// Reuses the same Grade -> BUY/HOLD/SELL relabeling as gradeDisplay.js's
-// computeSignal so the directional lean can never disagree with the Signal
-// already shown in the Composite Score panel.
-export function computeDirectionBias(signal) {
-  if (signal === 'BUY') return 'CALL';
-  if (signal === 'SELL') return 'PUT';
-  if (signal === 'HOLD') return 'NEUTRAL';
-  return null;
+function weightedAverage(parts) {
+  // parts: [[value, weight], ...] -- missing values (null/undefined) are
+  // dropped and the remaining weights renormalized, same pattern as
+  // computeOverallGrade/computeValueScore in scoring.js.
+  const present = parts.filter(([v]) => v != null);
+  if (present.length === 0) return null;
+  const totalWeight = present.reduce((sum, [, w]) => sum + w, 0);
+  if (totalWeight === 0) return null;
+  return present.reduce((sum, [v, w]) => sum + v * w, 0) / totalWeight;
 }
 
-// Conviction is just how far the underlying grade score sits from the 50
-// (neutral) midpoint -- a grade of 95 or 5 is a strong lean, a grade of 55
-// is barely a lean at all. Not a separate model, just a confidence label on
-// top of the existing score.
-export function computeConviction(gradeScore) {
-  if (gradeScore == null) return { label: null, pct: null };
-  const pct = clamp((Math.abs(gradeScore - 50) / 50) * 100, 0, 100);
+// Short-term technical leg: moving-average position (trend), MACD
+// histogram (convergence/divergence of momentum), RSI(14), and today's %
+// move in the underlying (there's no live options price feed in this app,
+// so the underlying's own day move stands in for "has the option moved
+// today" -- that move is what actually drives an option's short-term
+// value). Weights (MA 35% / MACD 30% / RSI 20% / day move 15%) are a
+// judgment call, not backtested; each missing input is dropped and the rest
+// renormalized rather than failing the whole leg.
+export function computeTechnicalLeanScore({ pctAboveMA50, pctAboveMA200, macd, price, todayChangePct, rsi14 }) {
+  const ma50Score = pctAboveMA50 != null ? clamp(50 + pctAboveMA50 * 3) : null;
+  const ma200Score = pctAboveMA200 != null ? clamp(50 + pctAboveMA200 * 2) : null;
+  const maScore = ma50Score != null || ma200Score != null ? weightedAverage([[ma50Score, 1], [ma200Score, 1]]) : null;
+
+  const histPct = macd?.histogram != null && price ? (macd.histogram / price) * 100 : null;
+  const macdScore = histPct != null ? clamp(50 + histPct * 50) : null;
+  const macdExpanding =
+    macd?.histogram != null && macd?.prevHistogram != null ? Math.abs(macd.histogram) > Math.abs(macd.prevHistogram) : null;
+
+  const rsiScore = rsi14 != null ? clamp(rsi14) : null;
+  const rsiExtreme = rsi14 != null ? (rsi14 >= 70 ? 'OVERBOUGHT' : rsi14 <= 30 ? 'OVERSOLD' : null) : null;
+
+  const dayMoveScore = todayChangePct != null ? clamp(50 + todayChangePct * 5) : null;
+
+  const weighted = [
+    [maScore, 0.35],
+    [macdScore, 0.3],
+    [rsiScore, 0.2],
+    [dayMoveScore, 0.15],
+  ];
+  const inputCount = weighted.filter(([v]) => v != null).length;
+
+  return {
+    score: weightedAverage(weighted),
+    inputCount,
+    maxInputs: weighted.length,
+    inputs: {
+      pctAboveMA50,
+      pctAboveMA200,
+      maScore,
+      macdHistogram: macd?.histogram ?? null,
+      macdHistPct: histPct,
+      macdScore,
+      macdExpanding,
+      rsi14,
+      rsiScore,
+      rsiExtreme,
+      todayChangePct,
+      dayMoveScore,
+    },
+  };
+}
+
+// Long-term financials leg: reuses the app's existing Quality and Value
+// scores as-is (revenue growth/margins/ROE/debt-equity, and P/E, P/S, PEG,
+// P/FCF vs the ticker's own 5Y history) -- not a new fundamentals model,
+// just the same two scores already computed for the Composite Score panel,
+// averaged equally.
+export function computeFinancialLeanScore({ quality, value }) {
+  const weighted = [
+    [quality?.score, 1],
+    [value?.score, 1],
+  ];
+  return {
+    score: weightedAverage(weighted),
+    inputCount: weighted.filter(([v]) => v != null).length,
+    maxInputs: weighted.length,
+  };
+}
+
+// Blends the two legs 50/50 (a missing leg falls back to 100% on the other,
+// same renormalization pattern used throughout scoring.js) into direction +
+// conviction. Thresholds: >=55 call lean, <=45 put lean, in between neutral
+// -- a judgment call, not derived from backtesting.
+export function computeDirectionAndConviction(finalScore) {
+  if (finalScore == null) return { bias: null, conviction: { label: null, pct: null } };
+  const bias = finalScore >= 55 ? 'CALL' : finalScore <= 45 ? 'PUT' : 'NEUTRAL';
+  const pct = clamp((Math.abs(finalScore - 50) / 50) * 100, 0, 100);
   const label = pct >= 60 ? 'HIGH' : pct >= 25 ? 'MEDIUM' : 'LOW';
-  return { label, pct };
+  return { bias, conviction: { label, pct } };
 }
 
 // Suggested moneyness band, derived from ATR% (14-day average true range as
@@ -84,17 +157,41 @@ export function computeExpirationGuidance(daysToEarnings) {
 
 /**
  * @param {object} params
- * @param {string|null} params.signal - 'BUY' | 'HOLD' | 'SELL' from gradeDisplay.computeSignal
- * @param {number|null} params.gradeScore - the 0-100 Composite Score
- * @param {number|null} params.atrPct - 14-day ATR as % of price, from computeTechnicals
+ * @param {object|null} params.technicals - result of computeTechnicals() (needs pctAboveMA50/200, macd, rsi14, atrPct)
+ * @param {object|null} params.quality - computeQualityScore() result
+ * @param {object|null} params.value - computeValueScore() result
  * @param {number|null} params.price - last close / live price
+ * @param {number|null} params.todayChangePct - today's % change in the underlying (quote.dp)
  * @param {number|null} params.daysToEarnings - days until next earnings date, or null
  */
-export function computeOptionsLean({ signal, gradeScore, atrPct, price, daysToEarnings }) {
-  const bias = computeDirectionBias(signal);
-  const conviction = computeConviction(gradeScore);
-  const moneyness = computeMoneynessBand(atrPct, price, bias);
+export function computeOptionsLean({ technicals, quality, value, price, todayChangePct, daysToEarnings }) {
+  const technicalLean = computeTechnicalLeanScore({
+    pctAboveMA50: technicals?.pctAboveMA50,
+    pctAboveMA200: technicals?.pctAboveMA200,
+    macd: technicals?.macd,
+    price,
+    todayChangePct,
+    rsi14: technicals?.rsi14,
+  });
+  const financialLean = computeFinancialLeanScore({ quality, value });
+
+  const finalScore = weightedAverage([
+    [technicalLean.score, 0.5],
+    [financialLean.score, 0.5],
+  ]);
+
+  const { bias, conviction } = computeDirectionAndConviction(finalScore);
+  const moneyness = computeMoneynessBand(technicals?.atrPct, price, bias);
   const expiration = computeExpirationGuidance(daysToEarnings);
 
-  return { bias, conviction, moneyness, expiration, inputs: { signal, gradeScore, atrPct, price, daysToEarnings } };
+  return {
+    bias,
+    conviction,
+    finalScore,
+    technicalLean,
+    financialLean,
+    moneyness,
+    expiration,
+    inputs: { price, todayChangePct, daysToEarnings, atrPct: technicals?.atrPct },
+  };
 }

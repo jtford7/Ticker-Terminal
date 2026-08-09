@@ -53,6 +53,85 @@ function atr14(highs, lows, closes) {
   return sma(trueRanges, 14);
 }
 
+// Wilder's RSI(14) -- smoothed average gain/loss over the whole series
+// (seeded with a plain SMA of the first 14 daily changes, then the standard
+// 1/14-weighted recursive smoothing) rather than a naive 14-day rolling
+// average, since Wilder's smoothing is what "RSI" conventionally means.
+function rsi14(closes) {
+  const period = 14;
+  if (closes.length <= period) return null;
+
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 1; i <= period; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff > 0) avgGain += diff;
+    else avgLoss += -diff;
+  }
+  avgGain /= period;
+  avgLoss /= period;
+
+  for (let i = period + 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    const gain = diff > 0 ? diff : 0;
+    const loss = diff < 0 ? -diff : 0;
+    avgGain = (avgGain * (period - 1) + gain) / period;
+    avgLoss = (avgLoss * (period - 1) + loss) / period;
+  }
+
+  if (avgLoss === 0) return 100;
+  const rs = avgGain / avgLoss;
+  return 100 - 100 / (1 + rs);
+}
+
+// Standard EMA over `values`, seeded with a plain SMA of the first `period`
+// values (the conventional seeding method) -- returns an array the same
+// length as `values`, with the first `period - 1` entries null.
+function emaSeries(values, period) {
+  const out = new Array(values.length).fill(null);
+  if (values.length < period) return out;
+  let prev = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  out[period - 1] = prev;
+  const k = 2 / (period + 1);
+  for (let i = period; i < values.length; i++) {
+    prev = values[i] * k + prev * (1 - k);
+    out[i] = prev;
+  }
+  return out;
+}
+
+// MACD(12,26,9): the 12/26-day EMA spread ("convergence/divergence" of the
+// two moving averages) and its own 9-day EMA as the signal line. `histogram`
+// (macd − signal) is the conventional read: positive and widening means
+// upward momentum is accelerating ("diverging" bullish), negative and
+// widening means the same to the downside, and a shrinking histogram toward
+// either side means the two averages are "converging" -- momentum fading,
+// regardless of trend direction. `prevHistogram` is included so callers can
+// tell expanding from contracting without re-deriving it.
+function macd(closes) {
+  if (closes.length < 35) return null;
+  const ema12 = emaSeries(closes, 12);
+  const ema26 = emaSeries(closes, 26);
+  const macdLine = closes
+    .map((_, i) => (ema12[i] != null && ema26[i] != null ? ema12[i] - ema26[i] : null))
+    .filter((v) => v != null);
+  if (macdLine.length < 9) return null;
+
+  const signalLine = emaSeries(macdLine, 9);
+  const macdValue = macdLine[macdLine.length - 1];
+  const signalValue = signalLine[signalLine.length - 1];
+  if (macdValue == null || signalValue == null) return null;
+  const histogram = macdValue - signalValue;
+
+  const prevMacdLine = macdLine.slice(0, -1);
+  const prevSignalLine = emaSeries(prevMacdLine, 9);
+  const prevMacdValue = prevMacdLine[prevMacdLine.length - 1];
+  const prevSignalValue = prevSignalLine[prevSignalLine.length - 1];
+  const prevHistogram = prevMacdValue != null && prevSignalValue != null ? prevMacdValue - prevSignalValue : null;
+
+  return { macd: macdValue, signal: signalValue, histogram, prevHistogram };
+}
+
 /**
  * @param {object} candlesRaw - raw response from /api/candles for the target symbol
  * @param {object} spyCandlesRaw - raw response from /api/candles for SPY
@@ -80,6 +159,8 @@ export function computeTechnicals(candlesRaw, spyCandlesRaw) {
   const atrAbs = atr14(s.h, s.l, s.c);
   const atrPct = atrAbs != null ? (atrAbs / lastClose) * 100 : null;
   const cagr = computeCagr(s.t, s.c);
+  const rsi = rsi14(s.c);
+  const macdData = macd(s.c);
 
   const lookback = Math.min(s.h.length, 252);
   const high52w = lookback > 0 ? Math.max(...s.h.slice(-lookback)) : null;
@@ -126,6 +207,8 @@ export function computeTechnicals(candlesRaw, spyCandlesRaw) {
     atrPct,
     high52w,
     distFrom52wHigh,
+    rsi14: rsi,
+    macd: macdData,
     trendVerdict,
     trendInputs: { aboveMA200, aboveMA50, rsPositive },
   };
