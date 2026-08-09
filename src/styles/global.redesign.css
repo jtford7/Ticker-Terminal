@@ -613,24 +613,26 @@ tbody tr:hover {
 
 .verdict {
   display: inline-block;
-  padding: 4px 12px;
+  padding: 3px 10px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   font-size: var(--text-xs);
-  text-transform: uppercase;
+  text-transform: none;
   border-radius: var(--radius-pill);
-  border: 1px solid currentColor;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  border: none;
 }
 
 .verdict-up {
   color: var(--green);
+  background: var(--green-bg);
 }
 .verdict-down {
   color: var(--red);
+  background: var(--red-bg);
 }
 .verdict-mixed {
   color: var(--warn);
+  background: var(--warn-bg);
 }
 
 .verdict-inputs {
