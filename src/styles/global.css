@@ -145,8 +145,9 @@ select {
 }
 
 .num-lg {
-  font-size: var(--text-xl);
+  font-size: var(--text-3xl);
   font-weight: 700;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -227,6 +228,11 @@ select {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  transition: border-color 200ms var(--ease);
+}
+
+.panel:hover {
+  border-color: var(--line-strong);
 }
 
 .terminal-grid .panel {
@@ -388,8 +394,10 @@ select {
 }
 
 .quote-price {
-  font-size: var(--text-xl);
+  font-size: var(--text-3xl);
   font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: color 200ms var(--ease);
 }
 
 .data-age {
@@ -546,6 +554,10 @@ td {
   border-bottom: 1px solid var(--line);
   vertical-align: top;
   white-space: nowrap;
+}
+
+tbody tr {
+  transition: background 120ms var(--ease);
 }
 
 tbody tr:hover {
@@ -922,6 +934,7 @@ th.sortable:hover {
   white-space: nowrap;
   flex-shrink: 0;
   position: relative;
+  transition: color 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 
 .tab-button:hover {
