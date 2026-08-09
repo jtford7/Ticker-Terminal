@@ -41,7 +41,7 @@ import { recordRecentlyViewed, loadRecentlyViewed } from './lib/recentlyViewed.j
 import { computeMacroScore } from './lib/macroScore.js';
 import { computeQualityScore, computeValueScore, computeMomentumScore, computeOverallGrade } from './lib/scoring.js';
 import { loadScoreWeights, saveScoreWeights } from './lib/scoreWeights.js';
-import { computeOptionsLean } from './lib/optionsLean.js';
+import { computeOptionsLean, OPTIONS_LEAN_HORIZONS } from './lib/optionsLean.js';
 import { recordOptionsLeanSnapshot } from './lib/optionsLeanHistory.js';
 import { daysBetween } from './lib/format.js';
 
@@ -83,6 +83,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
   const [scoreWeights, setScoreWeights] = useState(() => loadScoreWeights());
   const [activeTab, setActiveTab] = useState('terminal');
+  const [optionsHorizon, setOptionsHorizon] = useState('short');
 
   const [inputValue, setInputValue] = useState('');
   const [loadedSymbol, setLoadedSymbol] = useState('');
@@ -329,6 +330,10 @@ export default function App() {
   );
   const nextEarnings = data.earnings?.earningsCalendar?.[0] || null;
   const daysToEarnings = nextEarnings ? daysBetween(new Date(), nextEarnings.date) : null;
+  // Short (30D) / Medium (180D) / Long (360D) -- each its own direction,
+  // conviction, strike band, and expiration. See src/lib/optionsLean.js for
+  // how the technical leg's inputs (and its blend weight against the
+  // Quality+Value financial leg) change per horizon.
   const optionsLean = computeOptionsLean({
     technicals: data.technicals,
     quality: qualityScore,
@@ -337,30 +342,35 @@ export default function App() {
     todayChangePct: displayQuote?.dp,
     daysToEarnings,
   });
-  // What the Live Options Chain panel requests the chain at -- mirrors
-  // whichever expiration Options Lean is already suggesting (through
-  // earnings if that's the mode, else the midpoint of its default 30-45 DTE
-  // window), so the real chain and the heuristic band above it are talking
-  // about the same expiration.
-  const targetOptionsDte =
-    optionsLean.expiration?.mode === 'earnings-aware'
-      ? optionsLean.expiration.throughEarnings
-      : optionsLean.expiration
-        ? Math.round((optionsLean.expiration.minDte + optionsLean.expiration.maxDte) / 2)
-        : null;
+  const selectedLean = optionsLean[optionsHorizon];
 
-  // One Options Lean snapshot per ticker per day, recorded whenever a fully
+  // One snapshot per ticker per horizon per day, recorded whenever a fully
   // computed lean is on screen -- there's no bulk background scan for this
   // (unlike the Composite Grade), so history only accumulates for tickers
-  // actually viewed in the Terminal tab.
+  // actually viewed in the Terminal tab. All three horizons are recorded
+  // together (they're already computed above) so tracking works for
+  // whichever horizon you look at later, not just the one selected today.
   useEffect(() => {
-    if (!loadedSymbol || optionsLean.bias == null || optionsLean.finalScore == null) return;
-    recordOptionsLeanSnapshot(loadedSymbol, {
-      score: optionsLean.finalScore,
-      bias: optionsLean.bias,
-      conviction: optionsLean.conviction?.label ?? null,
-    });
-  }, [loadedSymbol, optionsLean.bias, optionsLean.finalScore, optionsLean.conviction?.label]);
+    if (!loadedSymbol) return;
+    for (const horizon of Object.keys(optionsLean)) {
+      const lean = optionsLean[horizon];
+      if (lean.bias == null || lean.finalScore == null) continue;
+      recordOptionsLeanSnapshot(loadedSymbol, horizon, {
+        score: lean.finalScore,
+        bias: lean.bias,
+        conviction: lean.conviction?.label ?? null,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    loadedSymbol,
+    optionsLean.short.bias,
+    optionsLean.short.finalScore,
+    optionsLean.medium.bias,
+    optionsLean.medium.finalScore,
+    optionsLean.long.bias,
+    optionsLean.long.finalScore,
+  ]);
 
   return (
     <div className="app">
@@ -454,15 +464,28 @@ export default function App() {
       </div>
 
       <div style={{ display: activeTab === 'options' ? 'block' : 'none' }}>
+        <div className="horizon-selector">
+          {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
+            <button
+              key={key}
+              type="button"
+              className={`horizon-chip ${optionsHorizon === key ? 'active' : ''}`}
+              onClick={() => setOptionsHorizon(key)}
+              title={`${config.label}: ${Math.round(config.technicalWeight * 100)}% technicals / ${Math.round(config.financialWeight * 100)}% long-term financials`}
+            >
+              {config.label}
+            </button>
+          ))}
+        </div>
         {loadedSymbol ? (
           <>
-            <OptionsLeanPanel lean={optionsLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+            <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />
             <OptionsChainPanel
               symbol={loadedSymbol}
               active={activeTab === 'options'}
-              bias={optionsLean.bias}
+              bias={selectedLean.bias}
               price={displayQuote?.c}
-              targetDte={targetOptionsDte}
+              targetDte={selectedLean.dte}
             />
           </>
         ) : (
@@ -470,7 +493,7 @@ export default function App() {
             <div className="empty-state">Load a ticker in the Terminal tab to see its Options Lean here.</div>
           </div>
         )}
-        <OptionsLeanHistoryPanel loadedSymbol={loadedSymbol} onOpenTicker={openTicker} />
+        <OptionsLeanHistoryPanel loadedSymbol={loadedSymbol} horizon={optionsHorizon} onOpenTicker={openTicker} />
       </div>
 
       <div style={{ display: activeTab === 'lists' ? 'block' : 'none' }}>

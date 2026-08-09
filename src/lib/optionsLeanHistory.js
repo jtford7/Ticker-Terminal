@@ -2,8 +2,15 @@
 // recorded client-side whenever a ticker with a computed Options Lean is
 // viewed in the Terminal tab (there's no bulk Screener-style scan for this,
 // so history only accumulates for tickers you've actually looked at).
+//
+// v2: nested one level deeper than v1 to track Short/Medium/Long horizons
+// separately -- { [ticker]: { [horizon]: [ {date, score, bias, conviction}, ... ] } }.
+// v1's flat { [ticker]: [...] } shape (from before horizons existed) is
+// simply orphaned under its own key rather than migrated; it held one
+// undifferentiated lean per ticker that doesn't map cleanly onto any single
+// horizon, and this is informational history, not data worth a migration.
 
-const STORAGE_KEY = 'tt_options_lean_history_v1';
+const STORAGE_KEY = 'tt_options_lean_history_v2';
 const MAX_ENTRIES_PER_TICKER = 90;
 
 const BIAS_RANK = { PUT: 1, NEUTRAL: 2, CALL: 3 };
@@ -32,12 +39,13 @@ function saveHistory(history) {
 }
 
 // Updates today's entry in place rather than appending if it already exists
-// (e.g. re-loading the same ticker later the same day), so re-viewing a
+// (e.g. re-viewing the same ticker later the same day), so re-viewing a
 // ticker doesn't fabricate a "change."
-export function recordOptionsLeanSnapshot(ticker, { score, bias, conviction }) {
+export function recordOptionsLeanSnapshot(ticker, horizon, { score, bias, conviction }) {
   if (bias == null) return;
   const history = loadHistory();
-  const entries = history[ticker] || [];
+  const tickerHistory = history[ticker] || {};
+  const entries = tickerHistory[horizon] || [];
   const today = todayStr();
   const last = entries[entries.length - 1];
 
@@ -52,19 +60,20 @@ export function recordOptionsLeanSnapshot(ticker, { score, bias, conviction }) {
     }
   }
 
-  history[ticker] = entries;
+  tickerHistory[horizon] = entries;
+  history[ticker] = tickerHistory;
   saveHistory(history);
 }
 
-export function getOptionsLeanHistory(ticker) {
+export function getOptionsLeanHistory(ticker, horizon) {
   const history = loadHistory();
-  return history[ticker] || [];
+  return history[ticker]?.[horizon] || [];
 }
 
-// Compares the two most recent distinct-day snapshots for a ticker.
-// direction is null if there's fewer than 2 snapshots.
-export function computeOptionsLeanMover(ticker) {
-  const entries = getOptionsLeanHistory(ticker);
+// Compares the two most recent distinct-day snapshots for a ticker at a
+// given horizon. direction is null if there's fewer than 2 snapshots.
+export function computeOptionsLeanMover(ticker, horizon) {
+  const entries = getOptionsLeanHistory(ticker, horizon);
   if (entries.length === 0) {
     return { ticker, current: null, previous: null, direction: null };
   }
@@ -81,13 +90,14 @@ export function computeOptionsLeanMover(ticker) {
   return { ticker, current, previous, direction };
 }
 
-// All tickers with any recorded history -- not scoped to the watchlist,
-// since this is driven by what you've viewed in the Terminal tab, not a
-// bulk scan.
-export function computeOptionsLeanMovers() {
+// All tickers with any recorded history at the given horizon -- not scoped
+// to the watchlist, since this is driven by what you've viewed in the
+// Terminal tab, not a bulk scan.
+export function computeOptionsLeanMovers(horizon) {
   const tickers = Object.keys(loadHistory());
   return tickers
-    .map(computeOptionsLeanMover)
+    .map((ticker) => computeOptionsLeanMover(ticker, horizon))
+    .filter((m) => m.current != null)
     .sort((a, b) => {
       const rank = (m) => (m.direction === 'up' || m.direction === 'down' ? 0 : m.direction === 'same' ? 1 : 2);
       const rankDiff = rank(a) - rank(b);

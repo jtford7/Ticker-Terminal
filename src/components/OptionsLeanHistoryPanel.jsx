@@ -1,5 +1,6 @@
 import Panel from './Panel.jsx';
 import { computeOptionsLeanMovers, getOptionsLeanHistory } from '../lib/optionsLeanHistory.js';
+import { OPTIONS_LEAN_HORIZONS } from '../lib/optionsLean.js';
 import { signalColorClass } from '../lib/gradeDisplay.js';
 
 const BIAS_LABEL = { CALL: 'CALL', PUT: 'PUT', NEUTRAL: 'NEUTRAL' };
@@ -17,20 +18,23 @@ function BiasCell({ bias }) {
   return <span className={signalColorClass(BIAS_SIGNAL_CLASS[bias])}>{BIAS_LABEL[bias]}</span>;
 }
 
-export default function OptionsLeanHistoryPanel({ loadedSymbol, onOpenTicker }) {
-  const movers = computeOptionsLeanMovers();
-  const currentTickerHistory = loadedSymbol ? getOptionsLeanHistory(loadedSymbol) : [];
+export default function OptionsLeanHistoryPanel({ loadedSymbol, horizon, onOpenTicker }) {
+  const movers = computeOptionsLeanMovers(horizon);
+  const currentTickerHistory = loadedSymbol ? getOptionsLeanHistory(loadedSymbol, horizon) : [];
   const recentForTicker = currentTickerHistory.slice(-10).reverse();
+  const horizonLabel = OPTIONS_LEAN_HORIZONS[horizon]?.label ?? horizon;
 
   return (
-    <Panel title="OPTIONS LEAN — TRACKING" loading={false} areaClass="area-full">
+    <Panel title={`OPTIONS LEAN — TRACKING (${horizonLabel})`} loading={false} areaClass="area-full">
       {loadedSymbol && (
         <div style={{ marginBottom: 14 }}>
-          <span className="cyan sub-header">{loadedSymbol} — RECENT SNAPSHOTS</span>
+          <span className="cyan sub-header">
+            {loadedSymbol} — RECENT SNAPSHOTS ({horizonLabel})
+          </span>
           {recentForTicker.length === 0 ? (
             <div className="empty-state">
-              No history yet for {loadedSymbol} — a snapshot is recorded automatically each day this ticker's
-              Options Lean is computed above.
+              No {horizonLabel} history yet for {loadedSymbol} — a snapshot is recorded automatically each day this
+              ticker's Options Lean is computed above.
             </div>
           ) : (
             <div className="table-scroll">

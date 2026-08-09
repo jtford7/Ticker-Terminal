@@ -257,48 +257,59 @@ standing free tier, just a short trial for new accounts.
   for whichever ticker is currently loaded (load it from the Terminal tab first), plus a tracking section below
   it.
 - **Options Lean** offers a heuristic read on options positioning — direction, a suggested strike band, and an
-  expiration window — built entirely from data this app already computes. **No options-chain data (real strikes,
-  open interest, implied volatility) is used anywhere in this app** — Finnhub's free tier doesn't include one, and
-  no paid provider was added for this — so there is nothing to "look up," only documented judgment-call formulas,
-  same convention as the Composite Score.
-- **Direction and Conviction** blend two legs, 50/50 (a missing leg falls back to 100% on the other):
-  - **Short-term technicals** (`computeTechnicalLeanScore()`): moving-average position (25% — same clamp formulas
-    as the Composite Score's Momentum sub-score, off the 50D/200D MAs), MACD(12,26,9) histogram (25% — expressed
-    in units of this ticker's own 14-day ATR rather than raw price, so a high- and low-volatility ticker with the
-    "same size" histogram relative to their own typical range score the same; positive & widening means upward
-    momentum is accelerating, negative & widening the same to the downside, and a shrinking histogram either way
-    means the two averages are converging, i.e. momentum fading), RSI(14) used directly as a 0-100 score (15% —
-    above 70/below 30 flagged overbought/oversold as a reversal-risk caution, not a sign flip), RS vs SPY over the
-    trailing 3M (20% — same formula as the Composite Score's Momentum sub-score, is this ticker outperforming the
-    broad market), and today's % change in the underlying (15% — also ATR-normalized; there's no live options
-    price feed in this app, so the underlying's own day move stands in as "has this moved today"; a single day is
-    noisy, hence the smaller weight). RSI(14) and MACD are computed in `src/lib/technicals.js` (Wilder's smoothing
-    for RSI, standard 12/26/9 EMA for MACD) alongside the moving averages and RS-vs-SPY already used elsewhere.
-  - **Long-term financials**: the same Quality and Value scores shown in the Composite Score panel (revenue
-    growth, margins, ROE, debt/equity, and P/E, P/S, PEG, P/FCF vs. the ticker's own 5-year history), averaged
-    equally — not a separate fundamentals model, reused as-is.
+  expiration window — built entirely from data this app already computes. It does **not** use the real
+  options-chain data described below (that's shown separately, display-only), so there is nothing to "look up"
+  here, only documented judgment-call formulas, same convention as the Composite Score.
+- **Three horizons** (`OPTIONS_LEAN_HORIZONS` in `src/lib/optionsLean.js`), switchable via chips at the top of the
+  tab — **Short (30D)**, **Medium (180D)**, **Long (360D)**. Each computes its own Direction, Conviction, strike
+  band, and expiration, because the inputs that actually matter change with horizon: a 14-day RSI or a single
+  day's move says nothing about a 360-day view, so those short-horizon oscillators are dropped entirely at
+  medium/long rather than reused as if they still meant something.
+  - **Short (30D)** technical leg: moving-average position (25% — clamp formulas off the 50D/200D MAs), MACD
+    histogram (25% — expressed in units of this ticker's own 14-day ATR so high- and low-volatility tickers score
+    comparably; "expanding"/"contracting" flags whether momentum is accelerating or fading), RSI(14) used directly
+    as a 0-100 score (15% — overbought/oversold flagged above 70/below 30 as a reversal-risk caution, not a sign
+    flip), RS vs SPY over the trailing 3M (20%), and today's ATR-normalized % move in the underlying (15% — a
+    single day is noisy, hence the small weight; there's no live options price feed in this app, so the
+    underlying's own move stands in for "has this moved today").
+  - **Medium (180D)** technical leg: position vs. the 200D MA (30%), RS vs SPY over the trailing 6M (50% —
+    dominant), and this ticker's own raw 6M return as a trend-magnitude read (20%).
+  - **Long (360D)** technical leg: position vs. the 200D MA (30%), RS vs SPY over the trailing 12M (50% —
+    dominant), and CAGR (annualized price growth over the ~2y candle window this app fetches) as the
+    trend-magnitude read (20%). `technicals.js` computes `rsVsSpy` (3M, pre-existing), `rsVsSpy6m`, and
+    `rsVsSpy12m` from the same SPY candle data already fetched for the Composite Score's Momentum sub-score.
+  - **Long-term financials leg** (same at all three horizons — Quality + Value, averaged equally, reused as-is
+    from the Composite Score panel; there's no "30-day version" of a company's margins or valuation) is blended
+    against the technical leg with a horizon-dependent weight: **70/30** (technical/financial) at Short, **50/50**
+    at Medium, **25/75** at Long — financials matter more the longer you're notionally holding, technicals matter
+    more the shorter. A missing leg falls back to 100% on the other, same renormalization convention as the
+    Composite Score.
   - The blended score maps to a lean at ≥55 (call), ≤45 (put), in between (neutral) — a judgment-call threshold,
     not backtested. **Conviction** (Low/Medium/High) is how far that blended score sits from the neutral 50
     midpoint, not a probability.
 - **Suggested strike band** scales off the ticker's own 14-day ATR% (the same realized-volatility figure shown in
-  Technicals): 1.5× ATR%, clamped to a 3-20% offset, split 0.6×-1.4× around that midpoint into a range rather than
-  a single number. This is a volatility-scaled rule of thumb, not a delta or probability computed from a real
-  options chain — reads "n/a" for any ticker missing ATR% (insufficient candle history).
-- **Expiration** is earnings-aware when a next-earnings date is on file within ~60 days: shows both a
-  through-earnings window (a few days past the print, flagged with a note about post-earnings implied-volatility
-  crush) and a before-earnings window (avoids the print, and the crush, entirely), letting the read decide rather
-  than picking one. Without a near-term earnings date it falls back to a generic 30-45 DTE band — a commonly cited
-  liquidity/theta window, not derived from this ticker's own data.
+  Technicals), additionally scaled by `√(horizon DTE / 14)` since ATR is inherently a ~14-day measure and the true
+  expected range should widen with time: `1.5 × ATR% × √(DTE/14)`, clamped to a 3-100% offset, split 0.6×-1.4×
+  around that midpoint into a range rather than a single number. This is a volatility-scaled rule of thumb, not a
+  delta or probability computed from a real options chain (see the Live Options Chain panel below for that) —
+  reads "n/a" for any ticker missing ATR% (insufficient candle history).
+- **Expiration** is simply the selected horizon's fixed DTE (30/180/360). If a next-earnings date is on file
+  within that window, a note flags it — roughly how many earnings prints (one per ~91 days) fall before that
+  expiration, since a 30-day window might contain zero or one print (worth avoiding or specifically targeting)
+  while a 180- or 360-day window will almost certainly span several, at which point a binary before/through choice
+  stops being meaningful.
 - Same disclaimer as the rest of the app, stated explicitly on the panel: informational only, not a trade
   recommendation, not financial advice, not a substitute for your own research or a real options chain.
-- **Tracking**: one snapshot (score, direction, conviction) is recorded per ticker per day, in this browser's
-  `localStorage` (`tt_options_lean_history_v1`), whenever that ticker's Options Lean is computed in the Terminal
-  tab. Unlike the Composite Grade's Trends tab, there's no bulk background scan feeding this — history only
+- **Tracking**: one snapshot (score, direction, conviction) is recorded **per ticker per horizon per day**, in
+  this browser's `localStorage` (`tt_options_lean_history_v2`), whenever that ticker's Options Lean is computed in
+  the Terminal tab — all three horizons are recorded together each time, so switching horizons later doesn't lose
+  history. Unlike the Composite Grade's Trends tab, there's no bulk background scan feeding this — history only
   accumulates for tickers you've actually loaded, and re-loading the same ticker later the same day updates that
-  day's entry in place rather than adding a duplicate. The Options tab shows the last 10 snapshots for whichever
-  ticker is currently loaded, plus an "All Tracked Tickers" table (every ticker with any history, not just the
-  watchlist) comparing each one's current vs. previous lean with a ▲ more bullish / ▼ more bearish / – stable
-  read, same convention as the Trends tab's grade movers. Click any row to open that ticker in the Terminal tab.
+  day's entry in place rather than adding a duplicate. The Options tab shows the last 10 snapshots for the
+  currently loaded ticker **at the currently selected horizon**, plus an "All Tracked Tickers" table (every ticker
+  with history at that horizon, not just the watchlist) comparing each one's current vs. previous lean with a ▲
+  more bullish / ▼ more bearish / – stable read, same convention as the Trends tab's grade movers. Click any row
+  to open that ticker in the Terminal tab.
 
 ### MarketData.app options chain
 
@@ -326,9 +337,9 @@ standing free tier, just a short trial for new accounts.
 - **Live Options Chain panel** (`src/components/OptionsChainPanel.jsx`, `src/lib/optionsChain.js`) — the Options
   tab's third panel, below Options Lean and its tracking. Fetches the real chain only while the Options tab is
   actually open (a real API call against a paid token, unlike everything else that loads alongside the rest of
-  the Terminal tab), at the same expiration Options Lean is already suggesting (through-earnings DTE if that mode
-  applies, else the midpoint of its default 30-45 DTE window), pre-filtered server-side to ≥100 open interest and
-  ≥10 volume (a liquidity floor, judgment call, not tuned per ticker). Shows:
+  the Terminal tab), at the currently selected horizon's fixed DTE (30/180/360 for Short/Medium/Long — switching
+  horizons re-fetches the chain at that DTE), pre-filtered server-side to ≥100 open interest and ≥10 volume (a
+  liquidity floor, judgment call, not tuned per ticker). Shows:
   - **ATM IV** — the average implied volatility of the call and put at the strike nearest the current price.
   - **Expected Move** — price × ATM IV × √(DTE/365), a real one-sigma expected range from actual implied
     volatility, distinct from (and more principled than) the ATR-based strike band in the Options Lean panel

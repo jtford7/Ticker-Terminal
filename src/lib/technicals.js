@@ -166,12 +166,27 @@ export function computeTechnicals(candlesRaw, spyCandlesRaw) {
   const high52w = lookback > 0 ? Math.max(...s.h.slice(-lookback)) : null;
   const distFrom52wHigh = high52w ? ((lastClose - high52w) / high52w) * 100 : null;
 
+  // Relative strength vs SPY at three windows -- 3M is the original (used by
+  // the Composite Score's Momentum sub-score and Options Lean's short-term
+  // leg), 6M/12M exist so Options Lean's medium/long-term legs can compare
+  // this ticker's return against the market over a matching window rather
+  // than reusing the 3M figure for horizons it wasn't measuring.
   let rsVsSpy = null;
+  let rsVsSpy6m = null;
+  let rsVsSpy12m = null;
   if (spyCandlesRaw) {
     const spy = cleanSeries(spyCandlesRaw);
     const spyRet3m = pctReturn(spy.c, 63);
+    const spyRet6m = pctReturn(spy.c, 126);
+    const spyRet12m = pctReturn(spy.c, 252);
     if (ret3m != null && spyRet3m != null) {
       rsVsSpy = ret3m - spyRet3m;
+    }
+    if (ret6m != null && spyRet6m != null) {
+      rsVsSpy6m = ret6m - spyRet6m;
+    }
+    if (ret12m != null && spyRet12m != null) {
+      rsVsSpy12m = ret12m - spyRet12m;
     }
   }
 
@@ -204,6 +219,8 @@ export function computeTechnicals(candlesRaw, spyCandlesRaw) {
     ret12m,
     cagr,
     rsVsSpy,
+    rsVsSpy6m,
+    rsVsSpy12m,
     atrPct,
     high52w,
     distFrom52wHigh,
