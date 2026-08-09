@@ -145,8 +145,9 @@ select {
 }
 
 .num-lg {
-  font-size: var(--text-xl);
+  font-size: var(--text-3xl);
   font-weight: 700;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -227,6 +228,11 @@ select {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  transition: border-color 200ms var(--ease);
+}
+
+.panel:hover {
+  border-color: var(--line-strong);
 }
 
 .terminal-grid .panel {
@@ -388,8 +394,10 @@ select {
 }
 
 .quote-price {
-  font-size: var(--text-xl);
+  font-size: var(--text-3xl);
   font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: color 200ms var(--ease);
 }
 
 .data-age {
@@ -546,6 +554,10 @@ td {
   border-bottom: 1px solid var(--line);
   vertical-align: top;
   white-space: nowrap;
+}
+
+tbody tr {
+  transition: background 120ms var(--ease);
 }
 
 tbody tr:hover {
@@ -922,6 +934,7 @@ th.sortable:hover {
   white-space: nowrap;
   flex-shrink: 0;
   position: relative;
+  transition: color 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 
 .tab-button:hover {
@@ -932,6 +945,49 @@ th.sortable:hover {
   color: var(--accent);
   background: transparent;
   box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.tab-more-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.tab-more-menu {
+  z-index: 50;
+  min-width: 140px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tab-more-menu button {
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: var(--text-sm);
+}
+
+.tab-more-menu button:last-child {
+  border-bottom: none;
+}
+
+.tab-more-menu button:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.tab-more-menu button.active {
+  color: var(--accent);
 }
 
 /* ---------- chart panel ---------- */
