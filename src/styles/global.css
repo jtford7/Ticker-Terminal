@@ -802,6 +802,29 @@ tbody tr:hover {
   background: var(--warn-bg);
 }
 
+/* ---------- strategies page ---------- */
+
+.strategy-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.strategy-card-title {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: var(--text-base);
+  margin-bottom: 6px;
+}
+
+.strategy-card-legs {
+  font-size: var(--text-sm);
+  color: var(--text);
+  margin-bottom: var(--space-3);
+  line-height: 1.5;
+}
+
 /* ---------- opportunities page ---------- */
 
 .opportunities-filters {

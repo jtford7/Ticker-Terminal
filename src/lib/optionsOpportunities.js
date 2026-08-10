@@ -50,15 +50,26 @@ export function blackScholesPut(S, K, t, iv) {
   return K * normalCdf(-d.d2) - S * normalCdf(-d.d1);
 }
 
-// Probability the underlying finishes beyond the contract's breakeven by
-// expiration (i.e. probability of profit if held to expiry), under a
-// zero-drift lognormal price model. This is a simplification real traders
-// should not treat as a precise probability -- it ignores early exit,
-// assignment, and any real-world drift.
-export function computePop(side, breakeven, S, t, iv) {
-  const d = d1d2(S, breakeven, t, iv);
+// P(S_T > threshold) / P(S_T < threshold) under a zero-drift lognormal price
+// model -- the building blocks for POP across single contracts and
+// multi-leg spreads alike (see optionsStrategies.js).
+export function probAbove(threshold, S, t, iv) {
+  const d = d1d2(S, threshold, t, iv);
   if (!d) return null;
-  return side === 'call' ? normalCdf(d.d2) * 100 : normalCdf(-d.d2) * 100;
+  return normalCdf(d.d2) * 100;
+}
+
+export function probBelow(threshold, S, t, iv) {
+  const above = probAbove(threshold, S, t, iv);
+  return above == null ? null : 100 - above;
+}
+
+// Probability the underlying finishes beyond the contract's breakeven by
+// expiration (i.e. probability of profit if held to expiry). This is a
+// simplification real traders should not treat as a precise probability --
+// it ignores early exit, assignment, and any real-world drift.
+export function computePop(side, breakeven, S, t, iv) {
+  return side === 'call' ? probAbove(breakeven, S, t, iv) : probBelow(breakeven, S, t, iv);
 }
 
 // Model Risk-Adjusted Return: (expected payoff capped at the 1-sigma

@@ -23,6 +23,7 @@ import OptionsLeanHistoryPanel from './components/OptionsLeanHistoryPanel.jsx';
 import OptionsChainPanel from './components/OptionsChainPanel.jsx';
 import VolatilityPanel from './components/VolatilityPanel.jsx';
 import OpportunitiesPanel from './components/OpportunitiesPanel.jsx';
+import StrategiesPanel from './components/StrategiesPanel.jsx';
 import ComingSoonPanel from './components/ComingSoonPanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
@@ -656,10 +657,13 @@ export default function App() {
           </div>
 
           <div style={{ display: activePage === 'strategies' ? 'block' : 'none' }}>
-            <ComingSoonPanel title="Graded Strategies">
-              A generator for bull put / bear call spreads and iron condors -- scored by POP, R/R, and edge from the
-              live chain -- is next up for this page.
-            </ComingSoonPanel>
+            {loadedSymbol ? (
+              <StrategiesPanel chain={chain} loading={chainLoading} error={chainError} price={displayQuote?.c} realizedVolPct={realizedVol} />
+            ) : (
+              <div className="panel area-full">
+                <div className="empty-state">Load a ticker to see graded strategies here.</div>
+              </div>
+            )}
           </div>
 
           <div style={{ display: activePage === 'earnings' ? 'block' : 'none' }}>
