@@ -215,6 +215,95 @@ select {
   grid-area: catalysts;
 }
 
+/* ---------- overview page grid ---------- */
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas:
+    'chart chart'
+    'snapshot snapshot'
+    'week-range macro-backdrop'
+    'technicals technicals';
+  gap: var(--space-3);
+  padding: var(--space-3);
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .overview-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'chart'
+      'snapshot'
+      'week-range'
+      'macro-backdrop'
+      'technicals';
+  }
+}
+
+.area-week-range {
+  grid-area: week-range;
+}
+.area-macro-backdrop {
+  grid-area: macro-backdrop;
+}
+
+.week-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--red), var(--warn), var(--green));
+  position: relative;
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.week-range-marker {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 18px;
+  background: var(--text);
+  border-radius: 1px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.week-range-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.macro-backdrop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-4);
+}
+
+/* ---------- valuation page grid ---------- */
+
+.valuation-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas:
+    'fundamentals valuation'
+    'peers peers';
+  gap: var(--space-3);
+  padding: var(--space-3);
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .valuation-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'fundamentals'
+      'valuation'
+      'peers';
+  }
+}
+
 /* ---------- panel (card) ---------- */
 
 .panel {
@@ -904,6 +993,103 @@ th.sortable {
 
 th.sortable:hover {
   color: var(--accent);
+}
+
+/* ---------- app shell (sidebar + main content) ---------- */
+
+.app-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar {
+  flex-shrink: 0;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-2);
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.sidebar-divider {
+  height: 1px;
+  background: var(--line);
+  margin: var(--space-2) var(--space-2);
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.sidebar-item:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.sidebar-item.active {
+  background: var(--panel-hover);
+  color: var(--accent);
+}
+
+.sidebar-item-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted-2);
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.sidebar-item.active .sidebar-item-code {
+  color: var(--accent);
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- stat header ---------- */
+
+.stat-header {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--bg);
+  padding: var(--space-3) var(--space-4);
+}
+
+.stat-tile-value {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tile-sub {
+  font-size: var(--text-xs);
+  color: var(--muted);
 }
 
 /* ---------- tab bar ---------- */

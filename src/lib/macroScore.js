@@ -39,11 +39,17 @@ export function computeMacroScore(snapshot) {
   const cpiObs = series.cpi?.observations;
   const unemploymentObs = series.unemployment?.observations;
   const yieldCurveObs = series.yieldCurve?.observations;
+  const treasury10yObs = series.treasury10y?.observations;
 
   const fedFundsChange6mo = trend(fedFundsObs, 6);
   const cpiYoy = yoyPct(cpiObs);
   const unemploymentChange6mo = trend(unemploymentObs, 6);
   const yieldCurveSpread = latest(yieldCurveObs);
+  // Level, not a scored input -- shown as a raw stat (e.g. the Overview
+  // page's "10Y Yield" tile) rather than folded into the regime score,
+  // since the yield curve *spread* above already captures the signal
+  // this app cares about (inversion risk), not the absolute rate level.
+  const treasury10yLevel = latest(treasury10yObs);
 
   // Falling/flat policy rate over 6mo = supportive; rising = restrictive.
   const fedFundsScore =
@@ -70,6 +76,7 @@ export function computeMacroScore(snapshot) {
   return {
     score,
     regime,
+    treasury10yLevel,
     inputs: {
       fedFundsChange6mo,
       fedFundsScore,

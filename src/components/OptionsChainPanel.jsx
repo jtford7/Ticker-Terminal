@@ -1,51 +1,17 @@
-import { useEffect, useState } from 'react';
 import Panel from './Panel.jsx';
 import KVRow from './KVRow.jsx';
-import { fetchOptionsChain, computeAtmIv, computeExpectedMove, selectCandidateContracts } from '../lib/optionsChain.js';
+import { computeAtmIv, computeExpectedMove, selectCandidateContracts, DEFAULT_MIN_OPEN_INTEREST, DEFAULT_MIN_VOLUME } from '../lib/optionsChain.js';
 import { fmtPrice, fmtPct } from '../lib/format.js';
 
-const DEFAULT_MIN_OPEN_INTEREST = 100;
-const DEFAULT_MIN_VOLUME = 10;
-const STRIKE_LIMIT = 20;
-
-function fmtIv(v) {
+export function fmtIv(v) {
   return v != null ? `${(v * 100).toFixed(1)}%` : null;
 }
 
-// Real options-chain data from MarketData.app (server/marketdata.js), fetched
-// only while this tab is actually open -- unlike every other panel in the
-// Options tab, this costs a real API call against a paid token, so it's not
-// fetched alongside the rest of the Terminal tab's data on every ticker load.
-export default function OptionsChainPanel({ symbol, active, bias, price, targetDte }) {
-  const [chain, setChain] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!active || !symbol || !targetDte) return undefined;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    fetchOptionsChain(symbol, {
-      dte: targetDte,
-      strikeLimit: STRIKE_LIMIT,
-      minOpenInterest: DEFAULT_MIN_OPEN_INTEREST,
-      minVolume: DEFAULT_MIN_VOLUME,
-    })
-      .then((json) => {
-        if (!cancelled) setChain(json);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err?.message || 'options_chain_error');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [active, symbol, targetDte]);
-
+// Pure display component -- the chain itself is fetched once, shared across
+// the Chain/Volatility/Opportunities/Strategies pages, by the parent (see
+// App.jsx's chain-fetch effect) since it's a real metered API call against
+// MarketData.app and switching between those pages shouldn't re-fetch it.
+export default function OptionsChainPanel({ symbol, active, chain, loading, error, bias, price, targetDte }) {
   if (!active) return null;
 
   const contracts = chain?.contracts || [];

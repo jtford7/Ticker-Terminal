@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import Header from './components/Header.jsx';
 import TickerTape from './components/TickerTape.jsx';
+import Sidebar, { ALL_PAGES } from './components/Sidebar.jsx';
+import StatHeader from './components/StatHeader.jsx';
 import ApiKeyModal from './components/ApiKeyModal.jsx';
 import ChartPanel from './components/ChartPanel.jsx';
 import MarketWirePanel from './components/MarketWirePanel.jsx';
@@ -10,15 +11,18 @@ import FundamentalsPanel from './components/FundamentalsPanel.jsx';
 import ValuationPanel from './components/ValuationPanel.jsx';
 import TechnicalsPanel from './components/TechnicalsPanel.jsx';
 import CatalystsPanel from './components/CatalystsPanel.jsx';
+import WeekRangePanel from './components/WeekRangePanel.jsx';
+import MacroBackdropPanel from './components/MacroBackdropPanel.jsx';
 import PortfolioPanel from './components/PortfolioPanel.jsx';
 import PeerComparisonPanel from './components/PeerComparisonPanel.jsx';
 import ComparePanel from './components/ComparePanel.jsx';
 import RecentlyViewedStrip from './components/RecentlyViewedStrip.jsx';
 import QuickSearchStrip from './components/QuickSearchStrip.jsx';
-import ScorePanel from './components/ScorePanel.jsx';
 import OptionsLeanPanel from './components/OptionsLeanPanel.jsx';
 import OptionsLeanHistoryPanel from './components/OptionsLeanHistoryPanel.jsx';
 import OptionsChainPanel from './components/OptionsChainPanel.jsx';
+import VolatilityPanel from './components/VolatilityPanel.jsx';
+import ComingSoonPanel from './components/ComingSoonPanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
 import TrendsPanel from './components/TrendsPanel.jsx';
@@ -35,6 +39,8 @@ import {
 } from './lib/finnhub.js';
 import { getCandles } from './lib/candles.js';
 import { computeTechnicals } from './lib/technicals.js';
+import { computeRealizedVol } from './lib/volatility.js';
+import { pick, KEYS, metricRoot } from './lib/metrics.js';
 import { getMacroSnapshot } from './lib/fred.js';
 import { useLiveQuote } from './lib/useLiveQuote.js';
 import { getEdgarFundamentals } from './lib/edgar.js';
@@ -45,7 +51,14 @@ import { computeQualityScore, computeValueScore, computeMomentumScore, computeOv
 import { loadScoreWeights, saveScoreWeights } from './lib/scoreWeights.js';
 import { computeOptionsLean, OPTIONS_LEAN_HORIZONS } from './lib/optionsLean.js';
 import { recordOptionsLeanSnapshot } from './lib/optionsLeanHistory.js';
-import { daysBetween } from './lib/format.js';
+import {
+  fetchOptionsChain,
+  computeAtmIv,
+  DEFAULT_MIN_OPEN_INTEREST,
+  DEFAULT_MIN_VOLUME,
+  STRIKE_LIMIT,
+} from './lib/optionsChain.js';
+import { daysBetween, fmtDate } from './lib/format.js';
 
 const PANEL_KEYS = [
   'quote',
@@ -61,20 +74,23 @@ const PANEL_KEYS = [
   'priceTarget',
 ];
 
-const TABS = [
-  ['terminal', 'Terminal'],
-  ['options', 'Options'],
-  ['lists', 'Lists'],
-  ['screener', 'Screener'],
-  ['trends', 'Trends'],
-  ['portfolio', 'Portfolio'],
-  ['compare', 'Compare'],
-];
+// Pages that fetch a real options chain (a metered MarketData.app call) --
+// visiting any one of these triggers the shared chain fetch in App, cached
+// per symbol+DTE so switching between them doesn't refetch.
+const OPTIONS_CHAIN_PAGES = ['opportunities', 'volatility', 'strategies', 'chain'];
 
-// Grouped into a "More" dropdown in the tab bar so the main row doesn't show
-// all seven tabs at once -- keyboard shortcuts (digit = TABS index) are
-// unaffected since TABS itself is untouched, only how it's rendered changes.
-const MORE_TAB_KEYS = ['lists', 'screener', 'trends'];
+// Pages that show the persistent stat-tile header + quick-search row (i.e.
+// every page whose content is scoped to whatever ticker is loaded).
+const TICKER_SCOPED_PAGES = [
+  'opportunities',
+  'overview',
+  'volatility',
+  'valuation',
+  'strategies',
+  'earnings',
+  'chain',
+  'news',
+];
 
 function isTypingTarget(el) {
   return Boolean(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -89,12 +105,16 @@ export default function App() {
   const [fredKey, setFredKeyState] = useState(() => getFredKey());
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
   const [scoreWeights, setScoreWeights] = useState(() => loadScoreWeights());
-  const [activeTab, setActiveTab] = useState('terminal');
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const [moreMenuPos, setMoreMenuPos] = useState(null);
-  const moreMenuWrapRef = useRef(null);
-  const moreMenuPortalRef = useRef(null);
+  const [activePage, setActivePage] = useState('overview');
   const [optionsHorizon, setOptionsHorizon] = useState('short');
+
+  // Shared options chain -- fetched once per symbol+DTE and reused across
+  // the Opportunities/Volatility/Strategies/Chain pages instead of each
+  // fetching it separately (see OPTIONS_CHAIN_PAGES above).
+  const [chain, setChain] = useState(null);
+  const [chainLoading, setChainLoading] = useState(false);
+  const [chainError, setChainError] = useState(null);
+  const lastChainKeyRef = useRef(null);
 
   const [inputValue, setInputValue] = useState('');
   const [loadedSymbol, setLoadedSymbol] = useState('');
@@ -139,6 +159,36 @@ export default function App() {
     };
   }, [fredKey]);
 
+  // VIX and SPY are market-wide, not ticker-specific -- fetched once (like
+  // macro data above) rather than per ticker load.
+  const [vixQuote, setVixQuote] = useState(null);
+  const [spyQuote, setSpyQuote] = useState(null);
+  useEffect(() => {
+    if (!apiKey) {
+      setVixQuote(null);
+      setSpyQuote(null);
+      return;
+    }
+    let cancelled = false;
+    getQuote('^VIX', apiKey)
+      .then((d) => {
+        if (!cancelled) setVixQuote(d);
+      })
+      .catch(() => {
+        if (!cancelled) setVixQuote(null);
+      });
+    getQuote('SPY', apiKey)
+      .then((d) => {
+        if (!cancelled) setSpyQuote(d);
+      })
+      .catch(() => {
+        if (!cancelled) setSpyQuote(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiKey]);
+
   function patchData(key, value) {
     setData((prev) => ({ ...prev, [key]: value }));
   }
@@ -153,7 +203,7 @@ export default function App() {
     const symbol = rawSymbol.toUpperCase().trim();
     if (!symbol) return;
 
-    setActiveTab('terminal');
+    setActivePage('overview');
     setLoadedSymbol(symbol);
     setRecentlyViewed(recordRecentlyViewed(symbol));
     setDataAge(null);
@@ -161,6 +211,9 @@ export default function App() {
     setErrors(emptyState(false));
     setLoading(emptyState(true));
     setLatestVolume(null);
+    setChain(null);
+    setChainError(null);
+    lastChainKeyRef.current = null;
 
     if (!apiKey) {
       setLoading(emptyState(false));
@@ -283,8 +336,9 @@ export default function App() {
       : data.quote;
 
   // Keyboard-first navigation: "/" jumps to the ticker input from anywhere
-  // (common web-app convention), 1-N switch tabs -- both ignored while
-  // already typing in a field so this doesn't hijack normal input.
+  // (common web-app convention), 1-9 jump to the first 9 sidebar pages --
+  // both ignored while already typing in a field so this doesn't hijack
+  // normal input.
   useEffect(() => {
     function handleKeyDown(e) {
       if (isTypingTarget(document.activeElement)) return;
@@ -295,24 +349,14 @@ export default function App() {
         return;
       }
       const digit = Number(e.key);
-      if (Number.isInteger(digit) && digit >= 1 && digit <= TABS.length) {
-        setActiveTab(TABS[digit - 1][0]);
+      if (Number.isInteger(digit) && digit >= 1 && digit <= 9 && digit <= ALL_PAGES.length) {
+        setActivePage(ALL_PAGES[digit - 1][0]);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  useEffect(() => {
-    if (!moreMenuOpen) return;
-    function handleOutsideClick(e) {
-      const inWrap = moreMenuWrapRef.current?.contains(e.target);
-      const inPortal = moreMenuPortalRef.current?.contains(e.target);
-      if (!inWrap && !inPortal) setMoreMenuOpen(false);
-    }
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [moreMenuOpen]);
 
   function openTicker(ticker) {
     setInputValue(ticker);
@@ -352,6 +396,15 @@ export default function App() {
   );
   const nextEarnings = data.earnings?.earningsCalendar?.[0] || null;
   const daysToEarnings = nextEarnings ? daysBetween(new Date(), nextEarnings.date) : null;
+  const week52High = pick(metricRoot(data.metrics), KEYS.week52High);
+  const week52Low = pick(metricRoot(data.metrics), KEYS.week52Low);
+  const realizedVol = computeRealizedVol(data.candles);
+  const chainAtmIv = computeAtmIv(chain?.contracts, displayQuote?.c);
+  const chainAtmIvPct = chainAtmIv != null ? chainAtmIv * 100 : null;
+  const ivHvRatio = chainAtmIvPct != null && realizedVol ? chainAtmIvPct / realizedVol : null;
+  const nextEarningsLabel = nextEarnings
+    ? `${fmtDate(nextEarnings.date)}${daysToEarnings != null ? ` (${daysToEarnings}d)` : ''}`
+    : null;
   // Short (30D) / Medium (180D) / Long (360D) -- each its own direction,
   // conviction, strike band, and expiration. See src/lib/optionsLean.js for
   // how the technical leg's inputs (and its blend weight against the
@@ -365,6 +418,38 @@ export default function App() {
     daysToEarnings,
   });
   const selectedLean = optionsLean[optionsHorizon];
+
+  // Shared options-chain fetch -- see OPTIONS_CHAIN_PAGES/chain state above.
+  // Cached per symbol+DTE via lastChainKeyRef so switching between the four
+  // options-related pages doesn't re-issue the metered MarketData.app call.
+  useEffect(() => {
+    const targetDte = selectedLean?.dte;
+    if (!OPTIONS_CHAIN_PAGES.includes(activePage) || !loadedSymbol || !targetDte) return;
+    const key = `${loadedSymbol}:${targetDte}`;
+    if (lastChainKeyRef.current === key) return;
+    lastChainKeyRef.current = key;
+    let cancelled = false;
+    setChainLoading(true);
+    setChainError(null);
+    fetchOptionsChain(loadedSymbol, {
+      dte: targetDte,
+      strikeLimit: STRIKE_LIMIT,
+      minOpenInterest: DEFAULT_MIN_OPEN_INTEREST,
+      minVolume: DEFAULT_MIN_VOLUME,
+    })
+      .then((json) => {
+        if (!cancelled) setChain(json);
+      })
+      .catch((err) => {
+        if (!cancelled) setChainError(err?.message || 'options_chain_error');
+      })
+      .finally(() => {
+        if (!cancelled) setChainLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activePage, loadedSymbol, selectedLean?.dte]);
 
   // One snapshot per ticker per horizon per day, recorded whenever a fully
   // computed lean is on screen -- there's no bulk background scan for this
@@ -412,197 +497,268 @@ export default function App() {
         tickerInputRef={tickerInputRef}
       />
 
-      <div className="tab-bar">
-        {TABS.map(([key, label], i) => {
-          if (MORE_TAB_KEYS.includes(key)) {
-            if (key !== MORE_TAB_KEYS[0]) return null;
-            const moreActive = MORE_TAB_KEYS.includes(activeTab);
-            const activeLabel = TABS.find(([k]) => k === activeTab)?.[1];
-            return (
-              <div className="tab-more-wrap" key="more" ref={moreMenuWrapRef}>
-                <button
-                  type="button"
-                  className={`tab-button ${moreActive ? 'active' : ''}`}
-                  onClick={() => {
-                    if (!moreMenuOpen && moreMenuWrapRef.current) {
-                      const rect = moreMenuWrapRef.current.getBoundingClientRect();
-                      setMoreMenuPos({ top: rect.bottom + 4, left: rect.left });
-                    }
-                    setMoreMenuOpen((v) => !v);
-                  }}
-                >
-                  {moreActive ? activeLabel : 'More'} ▾
-                </button>
-                {moreMenuOpen &&
-                  moreMenuPos &&
-                  createPortal(
-                    <div
-                      className="tab-more-menu"
-                      ref={moreMenuPortalRef}
-                      style={{ position: 'fixed', top: moreMenuPos.top, left: moreMenuPos.left }}
-                    >
-                      {TABS.filter(([k]) => MORE_TAB_KEYS.includes(k)).map(([k, l]) => (
-                        <button
-                          key={k}
-                          type="button"
-                          className={activeTab === k ? 'active' : ''}
-                          onClick={() => {
-                            setActiveTab(k);
-                            setMoreMenuOpen(false);
-                          }}
-                          title={`Press ${TABS.findIndex(([tk]) => tk === k) + 1} from anywhere to jump here`}
-                        >
-                          {l}
-                        </button>
-                      ))}
-                    </div>,
-                    document.body
-                  )}
+      <div className="app-shell">
+        <Sidebar activePage={activePage} onSelect={setActivePage} />
+
+        <div className="main-content">
+          {TICKER_SCOPED_PAGES.includes(activePage) && (
+            <>
+              <div className="quick-search-row">
+                <QuickSearchStrip current={loadedSymbol} onOpenTicker={openTicker} />
+                <RecentlyViewedStrip tickers={recentlyViewed} current={loadedSymbol} onOpenTicker={openTicker} />
               </div>
-            );
-          }
-          return (
-            <button
-              key={key}
-              type="button"
-              className={`tab-button ${activeTab === key ? 'active' : ''}`}
-              onClick={() => setActiveTab(key)}
-              title={`Press ${i + 1} from anywhere to jump here`}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+              {loadedSymbol && (
+                <StatHeader
+                  price={displayQuote?.c}
+                  todayChangePct={displayQuote?.dp}
+                  atmIv={chainAtmIvPct}
+                  ivHvRatio={ivHvRatio}
+                  realizedVol={realizedVol}
+                  nextEarningsLabel={nextEarningsLabel}
+                  vixLevel={vixQuote?.c}
+                  spyChangePct={spyQuote?.dp}
+                  treasury10y={macroScore.treasury10yLevel}
+                  week52High={week52High}
+                />
+              )}
+            </>
+          )}
 
-      {/* All tabs stay mounted once visited (hidden via CSS, not unmounted)
-          so an in-progress Screener scan survives switching tabs instead of
-          being silently orphaned mid-scan. */}
-      <div style={{ display: activeTab === 'terminal' ? 'block' : 'none' }}>
-        <div className="quick-search-row">
-          <QuickSearchStrip current={loadedSymbol} onOpenTicker={openTicker} />
-          <RecentlyViewedStrip tickers={recentlyViewed} current={loadedSymbol} onOpenTicker={openTicker} />
+          {/* Every page stays mounted once visited (hidden via CSS, not
+              unmounted) so an in-progress Screener scan survives switching
+              pages instead of being silently orphaned mid-scan. */}
+          <div style={{ display: activePage === 'opportunities' ? 'block' : 'none' }}>
+            <div className="horizon-selector">
+              {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`horizon-chip ${optionsHorizon === key ? 'active' : ''}`}
+                  onClick={() => setOptionsHorizon(key)}
+                  title={`${config.label}: ${Math.round(config.technicalWeight * 100)}% technicals / ${Math.round(config.financialWeight * 100)}% long-term financials`}
+                >
+                  {config.label}
+                </button>
+              ))}
+            </div>
+            {loadedSymbol ? (
+              <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+            ) : (
+              <div className="panel area-full">
+                <div className="empty-state">Load a ticker to see options opportunities here.</div>
+              </div>
+            )}
+            <ComingSoonPanel title="Top Opportunities">
+              A ranked, filterable table of chain contracts scored by liquidity, probability of profit, and
+              risk-adjusted return is next up for this page -- the Options Lean above is today's single-ticker
+              heuristic read.
+            </ComingSoonPanel>
+            <OptionsLeanHistoryPanel loadedSymbol={loadedSymbol} horizon={optionsHorizon} onOpenTicker={openTicker} />
+          </div>
+
+          <div style={{ display: activePage === 'overview' ? 'block' : 'none' }}>
+            {loadedSymbol ? (
+              <div className="overview-grid">
+                <ChartPanel candles={data.candles} loading={loading.candles} error={errors.candles} />
+                <SnapshotPanel
+                  quote={displayQuote}
+                  profile={data.profile}
+                  metrics={data.metrics}
+                  latestVolume={latestVolume}
+                  loading={loading.quote || loading.profile || loading.metrics}
+                  error={errors.quote || errors.profile || errors.metrics}
+                />
+                <WeekRangePanel
+                  price={displayQuote?.c}
+                  low={week52Low}
+                  high={week52High}
+                  loading={loading.metrics}
+                  error={errors.metrics}
+                />
+                <MacroBackdropPanel
+                  vixLevel={vixQuote?.c}
+                  treasury10y={macroScore.treasury10yLevel}
+                  spyPrice={spyQuote?.c}
+                  spyChangePct={spyQuote?.dp}
+                  regime={macroScore.regime}
+                  loading={macroLoading}
+                />
+                <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
+              </div>
+            ) : (
+              <div className="panel area-intro-standalone">
+                <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: activePage === 'volatility' ? 'block' : 'none' }}>
+            <div className="horizon-selector">
+              {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`horizon-chip ${optionsHorizon === key ? 'active' : ''}`}
+                  onClick={() => setOptionsHorizon(key)}
+                  title={`${config.label}: ${Math.round(config.technicalWeight * 100)}% technicals / ${Math.round(config.financialWeight * 100)}% long-term financials`}
+                >
+                  {config.label}
+                </button>
+              ))}
+            </div>
+            {loadedSymbol ? (
+              <VolatilityPanel
+                symbol={loadedSymbol}
+                chain={chain}
+                loading={chainLoading}
+                error={chainError}
+                price={displayQuote?.c}
+                targetDte={selectedLean.dte}
+                realizedVol={realizedVol}
+              />
+            ) : (
+              <div className="panel area-full">
+                <div className="empty-state">Load a ticker to see its volatility profile here.</div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: activePage === 'valuation' ? 'block' : 'none' }}>
+            {loadedSymbol ? (
+              <div className="valuation-grid">
+                <FundamentalsPanel
+                  metrics={data.metrics}
+                  edgar={data.edgar}
+                  loading={loading.metrics}
+                  error={errors.metrics}
+                />
+                <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
+                <PeerComparisonPanel peers={data.peers} loading={loading.peers} onOpenTicker={openTicker} />
+              </div>
+            ) : (
+              <div className="panel area-intro-standalone">
+                <div className="empty-state">Enter a ticker above and press Load to populate valuation.</div>
+              </div>
+            )}
+            <ComingSoonPanel title="Intrinsic Valuation">
+              A blended DCF / comps / dividend-discount fair-value model is next up for this page -- today's
+              Valuation panel above only shows multiples vs. this ticker's own 5-year average, not a modeled fair
+              value.
+            </ComingSoonPanel>
+          </div>
+
+          <div style={{ display: activePage === 'strategies' ? 'block' : 'none' }}>
+            <ComingSoonPanel title="Graded Strategies">
+              A generator for bull put / bear call spreads and iron condors -- scored by POP, R/R, and edge from the
+              live chain -- is next up for this page.
+            </ComingSoonPanel>
+          </div>
+
+          <div style={{ display: activePage === 'earnings' ? 'block' : 'none' }}>
+            {loadedSymbol ? (
+              <CatalystsPanel
+                earnings={data.earnings}
+                news={data.news}
+                recommendation={data.recommendation}
+                priceTarget={data.priceTarget}
+                price={displayQuote?.c}
+                loading={loading.earnings || loading.news}
+                error={errors.earnings && errors.news}
+                sections={['earnings', 'analysts', 'target']}
+                title="Earnings"
+                areaClass="area-full"
+              />
+            ) : (
+              <div className="panel area-intro-standalone">
+                <div className="empty-state">Enter a ticker above to see its earnings.</div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: activePage === 'chain' ? 'block' : 'none' }}>
+            <div className="horizon-selector">
+              {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`horizon-chip ${optionsHorizon === key ? 'active' : ''}`}
+                  onClick={() => setOptionsHorizon(key)}
+                  title={`${config.label}: ${Math.round(config.technicalWeight * 100)}% technicals / ${Math.round(config.financialWeight * 100)}% long-term financials`}
+                >
+                  {config.label}
+                </button>
+              ))}
+            </div>
+            {loadedSymbol ? (
+              <OptionsChainPanel
+                symbol={loadedSymbol}
+                active={activePage === 'chain'}
+                chain={chain}
+                loading={chainLoading}
+                error={chainError}
+                bias={selectedLean.bias}
+                price={displayQuote?.c}
+                targetDte={selectedLean.dte}
+              />
+            ) : (
+              <div className="panel area-full">
+                <div className="empty-state">Load a ticker to see its live options chain here.</div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: activePage === 'news' ? 'block' : 'none' }}>
+            {loadedSymbol && (
+              <CatalystsPanel
+                earnings={data.earnings}
+                news={data.news}
+                recommendation={data.recommendation}
+                priceTarget={data.priceTarget}
+                price={displayQuote?.c}
+                loading={loading.news}
+                error={errors.news}
+                sections={['news']}
+                title="News"
+                areaClass="area-full"
+              />
+            )}
+            <MarketWirePanel apiKey={apiKey} />
+          </div>
+
+          <div style={{ display: activePage === 'lists' ? 'block' : 'none' }}>
+            <ListsPanel onOpenTicker={openTicker} active={activePage === 'lists'} />
+          </div>
+
+          <div style={{ display: activePage === 'screener' ? 'block' : 'none' }}>
+            <ScreenerPanel
+              apiKey={apiKey}
+              fredKey={fredKey}
+              macroScore={macroScore}
+              onOpenTicker={openTicker}
+              active={activePage === 'screener'}
+              scoreWeights={scoreWeights}
+            />
+          </div>
+
+          <div style={{ display: activePage === 'trends' ? 'block' : 'none' }}>
+            <TrendsPanel onOpenTicker={openTicker} />
+          </div>
+
+          <div style={{ display: activePage === 'portfolio' ? 'block' : 'none' }}>
+            <PortfolioPanel apiKey={apiKey} />
+          </div>
+
+          <div style={{ display: activePage === 'compare' ? 'block' : 'none' }}>
+            <ComparePanel
+              apiKey={apiKey}
+              fredKey={fredKey}
+              macroScore={macroScore}
+              onOpenTicker={openTicker}
+              active={activePage === 'compare'}
+              scoreWeights={scoreWeights}
+            />
+          </div>
         </div>
-
-        {loadedSymbol && (
-          <ScorePanel
-            quality={qualityScore}
-            value={valueScore}
-            momentum={momentumScore}
-            macro={macroScore}
-            grade={overallGrade}
-            loading={loading.metrics || loading.technicals || macroLoading}
-            fredKeySet={Boolean(fredKey) && !macroError}
-            weights={scoreWeights}
-            sector={loadedSector}
-          />
-        )}
-
-        {loadedSymbol ? (
-          <div className="terminal-grid">
-            <ChartPanel candles={data.candles} loading={loading.candles} error={errors.candles} />
-            <SnapshotPanel
-              quote={displayQuote}
-              profile={data.profile}
-              metrics={data.metrics}
-              latestVolume={latestVolume}
-              loading={loading.quote || loading.profile || loading.metrics}
-              error={errors.quote || errors.profile || errors.metrics}
-            />
-            <FundamentalsPanel
-              metrics={data.metrics}
-              edgar={data.edgar}
-              loading={loading.metrics}
-              error={errors.metrics}
-            />
-            <ValuationPanel metrics={data.metrics} loading={loading.metrics} error={errors.metrics} />
-            <TechnicalsPanel technicals={data.technicals} loading={loading.technicals} error={errors.technicals} />
-            <CatalystsPanel
-              earnings={data.earnings}
-              news={data.news}
-              recommendation={data.recommendation}
-              priceTarget={data.priceTarget}
-              price={displayQuote?.c}
-              loading={loading.earnings || loading.news}
-              error={errors.earnings && errors.news}
-            />
-            <PeerComparisonPanel peers={data.peers} loading={loading.peers} onOpenTicker={openTicker} />
-          </div>
-        ) : (
-          <div className="panel area-intro-standalone">
-            <div className="empty-state">Enter a ticker above and press Load to populate the terminal.</div>
-          </div>
-        )}
-
-        <MarketWirePanel apiKey={apiKey} />
-      </div>
-
-      <div style={{ display: activeTab === 'options' ? 'block' : 'none' }}>
-        <QuickSearchStrip current={loadedSymbol} onOpenTicker={openTicker} />
-        <div className="horizon-selector">
-          {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
-            <button
-              key={key}
-              type="button"
-              className={`horizon-chip ${optionsHorizon === key ? 'active' : ''}`}
-              onClick={() => setOptionsHorizon(key)}
-              title={`${config.label}: ${Math.round(config.technicalWeight * 100)}% technicals / ${Math.round(config.financialWeight * 100)}% long-term financials`}
-            >
-              {config.label}
-            </button>
-          ))}
-        </div>
-        {loadedSymbol ? (
-          <>
-            <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />
-            <OptionsChainPanel
-              symbol={loadedSymbol}
-              active={activeTab === 'options'}
-              bias={selectedLean.bias}
-              price={displayQuote?.c}
-              targetDte={selectedLean.dte}
-            />
-          </>
-        ) : (
-          <div className="panel area-full">
-            <div className="empty-state">Load a ticker in the Terminal tab to see its Options Lean here.</div>
-          </div>
-        )}
-        <OptionsLeanHistoryPanel loadedSymbol={loadedSymbol} horizon={optionsHorizon} onOpenTicker={openTicker} />
-      </div>
-
-      <div style={{ display: activeTab === 'lists' ? 'block' : 'none' }}>
-        <ListsPanel onOpenTicker={openTicker} active={activeTab === 'lists'} />
-      </div>
-
-      <div style={{ display: activeTab === 'screener' ? 'block' : 'none' }}>
-        <ScreenerPanel
-          apiKey={apiKey}
-          fredKey={fredKey}
-          macroScore={macroScore}
-          onOpenTicker={openTicker}
-          active={activeTab === 'screener'}
-          scoreWeights={scoreWeights}
-        />
-      </div>
-
-      <div style={{ display: activeTab === 'trends' ? 'block' : 'none' }}>
-        <TrendsPanel onOpenTicker={openTicker} />
-      </div>
-
-      <div style={{ display: activeTab === 'portfolio' ? 'block' : 'none' }}>
-        <PortfolioPanel apiKey={apiKey} />
-      </div>
-
-      <div style={{ display: activeTab === 'compare' ? 'block' : 'none' }}>
-        <ComparePanel
-          apiKey={apiKey}
-          fredKey={fredKey}
-          macroScore={macroScore}
-          onOpenTicker={openTicker}
-          active={activeTab === 'compare'}
-          scoreWeights={scoreWeights}
-        />
       </div>
 
       {settingsOpen && (
