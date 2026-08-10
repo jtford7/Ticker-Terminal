@@ -24,7 +24,7 @@ import OptionsChainPanel from './components/OptionsChainPanel.jsx';
 import VolatilityPanel from './components/VolatilityPanel.jsx';
 import OpportunitiesPanel from './components/OpportunitiesPanel.jsx';
 import StrategiesPanel from './components/StrategiesPanel.jsx';
-import ComingSoonPanel from './components/ComingSoonPanel.jsx';
+import ValuationModelPanel from './components/ValuationModelPanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
 import TrendsPanel from './components/TrendsPanel.jsx';
@@ -45,7 +45,7 @@ import { computeRealizedVol } from './lib/volatility.js';
 import { pick, KEYS, metricRoot } from './lib/metrics.js';
 import { getMacroSnapshot } from './lib/fred.js';
 import { useLiveQuote } from './lib/useLiveQuote.js';
-import { getEdgarFundamentals } from './lib/edgar.js';
+import { getEdgarFundamentals, computeEdgarFundamentals } from './lib/edgar.js';
 import { findPeers } from './lib/peers.js';
 import { recordRecentlyViewed, loadRecentlyViewed } from './lib/recentlyViewed.js';
 import { computeMacroScore } from './lib/macroScore.js';
@@ -407,6 +407,17 @@ export default function App() {
   const nextEarningsLabel = nextEarnings
     ? `${fmtDate(nextEarnings.date)}${daysToEarnings != null ? ` (${daysToEarnings}d)` : ''}`
     : null;
+
+  // Intrinsic-valuation model inputs -- see src/lib/valuationModel.js.
+  const fcfFinnhub = pick(metricRoot(data.metrics), KEYS.freeCashFlow);
+  const fcfTotal = fcfFinnhub ?? computeEdgarFundamentals(data.edgar).fcf;
+  const sharesOutstandingRaw = data.profile?.shareOutstanding != null ? data.profile.shareOutstanding * 1e6 : null;
+  const fcfPerShare = fcfTotal != null && sharesOutstandingRaw ? fcfTotal / sharesOutstandingRaw : null;
+  const revenueGrowthPct = pick(metricRoot(data.metrics), KEYS.revenueGrowth);
+  const epsForValuation = pick(metricRoot(data.metrics), KEYS.eps);
+  const dividendYieldPct = pick(metricRoot(data.metrics), KEYS.dividendYield);
+  const dividendPerShare = dividendYieldPct != null && displayQuote?.c ? (dividendYieldPct / 100) * displayQuote.c : null;
+  const peerPEs = Array.isArray(data.peers) ? data.peers.map((p) => p.pe).filter((v) => v != null) : [];
   // Short (30D) / Medium (180D) / Long (360D) -- each its own direction,
   // conviction, strike band, and expiration. See src/lib/optionsLean.js for
   // how the technical leg's inputs (and its blend weight against the
@@ -649,11 +660,18 @@ export default function App() {
                 <div className="empty-state">Enter a ticker above and press Load to populate valuation.</div>
               </div>
             )}
-            <ComingSoonPanel title="Intrinsic Valuation">
-              A blended DCF / comps / dividend-discount fair-value model is next up for this page -- today's
-              Valuation panel above only shows multiples vs. this ticker's own 5-year average, not a modeled fair
-              value.
-            </ComingSoonPanel>
+            {loadedSymbol && (
+              <ValuationModelPanel
+                price={displayQuote?.c}
+                fcfPerShare={fcfPerShare}
+                revenueGrowthPct={revenueGrowthPct}
+                treasury10yPct={macroScore.treasury10yLevel}
+                eps={epsForValuation}
+                peerPEs={peerPEs}
+                dividendPerShare={dividendPerShare}
+                loading={loading.metrics || loading.peers}
+              />
+            )}
           </div>
 
           <div style={{ display: activePage === 'strategies' ? 'block' : 'none' }}>
