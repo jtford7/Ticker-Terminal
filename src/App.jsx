@@ -479,8 +479,10 @@ export default function App() {
           so an in-progress Screener scan survives switching tabs instead of
           being silently orphaned mid-scan. */}
       <div style={{ display: activeTab === 'terminal' ? 'block' : 'none' }}>
-        <QuickSearchStrip current={loadedSymbol} onOpenTicker={openTicker} />
-        <RecentlyViewedStrip tickers={recentlyViewed} current={loadedSymbol} onOpenTicker={openTicker} />
+        <div className="quick-search-row">
+          <QuickSearchStrip current={loadedSymbol} onOpenTicker={openTicker} />
+          <RecentlyViewedStrip tickers={recentlyViewed} current={loadedSymbol} onOpenTicker={openTicker} />
+        </div>
 
         {loadedSymbol && (
           <ScorePanel
