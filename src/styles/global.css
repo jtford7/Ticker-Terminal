@@ -656,6 +656,79 @@ tbody tr:hover {
   border-radius: var(--radius-md);
 }
 
+/* ---------- grade hover card (Compare page) ---------- */
+/* The card itself is portal-rendered to document.body with an inline
+   `position: fixed` + top/left (see ComparePanel.jsx) so it isn't clipped
+   by .table-scroll's overflow-x: auto -- only the box's visual styling
+   lives here. */
+
+.grade-hover-trigger {
+  cursor: default;
+  display: inline-block;
+}
+
+.grade-hover-card {
+  z-index: 40;
+  width: 240px;
+  text-align: left;
+  background: var(--panel-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-3);
+  font-weight: 400;
+}
+
+.grade-hover-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.grade-hover-letter {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.grade-hover-row {
+  display: grid;
+  grid-template-columns: 60px 1fr 28px 32px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px 0;
+}
+
+.grade-hover-label {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.grade-hover-bar-track {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.grade-hover-bar-fill {
+  display: block;
+  height: 100%;
+}
+
+.grade-hover-score {
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.grade-hover-weight {
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
 .table-scroll-tall {
   max-height: 360px;
   overflow-y: auto;
