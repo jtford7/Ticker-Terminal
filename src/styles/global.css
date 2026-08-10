@@ -802,6 +802,46 @@ tbody tr:hover {
   background: var(--warn-bg);
 }
 
+/* ---------- inline line chart (Volatility page) ---------- */
+
+.linechart-label {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  fill: var(--muted);
+}
+
+.linechart-marker-label {
+  fill: var(--accent);
+  font-weight: 700;
+}
+
+.volatility-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.volatility-chart-legend {
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  margin-top: var(--space-2);
+}
+
+.volatility-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.volatility-chart-legend .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+}
+
 /* ---------- valuation model panel ---------- */
 
 .valuation-headline {
