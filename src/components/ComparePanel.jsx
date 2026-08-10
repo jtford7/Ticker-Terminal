@@ -121,7 +121,7 @@ export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker
   }
 
   return (
-    <Panel title="COMPARE" loading={false} areaClass="area-full">
+    <Panel title="Compare" loading={false} areaClass="area-full">
       <form className="portfolio-toolbar" onSubmit={handleAdd} style={{ marginBottom: 10 }}>
         <input
           value={addInput}

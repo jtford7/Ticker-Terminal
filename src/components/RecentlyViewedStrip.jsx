@@ -3,7 +3,7 @@ export default function RecentlyViewedStrip({ tickers, current, onOpenTicker }) 
 
   return (
     <div className="recently-viewed">
-      <span className="muted recently-viewed-label">RECENTLY VIEWED:</span>
+      <span className="muted recently-viewed-label">Recently viewed:</span>
       {tickers.map((ticker) => (
         <button
           key={ticker}

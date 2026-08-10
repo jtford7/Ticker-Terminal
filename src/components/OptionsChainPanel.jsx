@@ -55,7 +55,7 @@ export default function OptionsChainPanel({ symbol, active, bias, price, targetD
   const candidates = selectCandidateContracts(contracts, { bias, price, expectedMove });
 
   return (
-    <Panel title="LIVE OPTIONS CHAIN" loading={loading} areaClass="area-full">
+    <Panel title="Live Options Chain" loading={loading} areaClass="area-full">
       {error === 'options_chain_unconfigured' ? (
         <div className="empty-state">
           — n/a (MARKETDATA_TOKEN isn't configured on the server, so real chain data isn't available; the Options

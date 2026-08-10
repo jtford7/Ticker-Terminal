@@ -12,7 +12,7 @@ export default function TechnicalsPanel({ technicals, loading, error }) {
   const t = technicals;
 
   return (
-    <Panel title="TECHNICALS" loading={loading} areaClass="area-technicals">
+    <Panel title="Technicals" loading={loading} areaClass="area-technicals">
       {error && !t ? (
         <div className="empty-state">— n/a (source unavailable)</div>
       ) : (

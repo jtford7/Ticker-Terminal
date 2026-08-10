@@ -32,7 +32,7 @@ export default function CatalystsPanel({ earnings, news, recommendation, priceTa
   const upsidePct = targetMean != null && price ? ((targetMean - price) / price) * 100 : null;
 
   return (
-    <Panel title="CATALYSTS" loading={loading} areaClass="area-catalysts">
+    <Panel title="Catalysts" loading={loading} areaClass="area-catalysts">
       {error && !earnings && !news ? (
         <div className="empty-state">— n/a (source unavailable)</div>
       ) : (

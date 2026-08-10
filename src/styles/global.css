@@ -11,7 +11,7 @@ body {
 }
 
 body {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: 1.45;
 }
@@ -38,7 +38,7 @@ a:hover {
 button,
 input,
 select {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--text);
   background: var(--panel);
@@ -48,9 +48,8 @@ select {
 
 button {
   cursor: pointer;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 7px 14px;
+  font-weight: 600;
+  padding: 8px 16px;
   border-radius: var(--radius-pill);
   transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
@@ -244,11 +243,10 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  font-weight: 600;
-  font-size: var(--text-xs);
+  letter-spacing: 0.01em;
+  color: var(--text);
+  font-weight: 700;
+  font-size: var(--text-base);
   border-bottom: none;
   padding-bottom: var(--space-2);
   margin-bottom: var(--space-3);
@@ -302,9 +300,8 @@ select {
 
 .kv-label {
   color: var(--muted);
-  text-transform: uppercase;
   font-size: var(--text-xs);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 
@@ -454,9 +451,8 @@ select {
 .modal h2 {
   margin: 0 0 4px;
   color: var(--text);
-  font-size: var(--text-base);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .modal p {
@@ -475,7 +471,6 @@ select {
 .modal-field label {
   font-size: var(--text-xs);
   color: var(--muted);
-  text-transform: uppercase;
 }
 
 .modal-actions {
@@ -535,6 +530,9 @@ table {
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--text-sm);
+  /* dense numeric grids keep the monospace face for column alignment --
+     everything else (labels, buttons, panel chrome) uses the sans body font */
+  font-family: var(--font-mono);
 }
 
 th {
@@ -677,7 +675,6 @@ tbody tr:hover {
 .add-form-field label {
   font-size: var(--text-xs);
   color: var(--muted);
-  text-transform: uppercase;
 }
 
 .add-form-actions {
@@ -872,8 +869,7 @@ tbody tr:hover {
 
 .score-tile-sub {
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.01em;
   color: var(--muted);
 }
 
@@ -927,8 +923,7 @@ th.sortable:hover {
   border-radius: 0;
   padding: var(--space-3) var(--space-4);
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 600;
   font-size: var(--text-sm);
   cursor: pointer;
   white-space: nowrap;
@@ -972,8 +967,7 @@ th.sortable:hover {
   background: transparent;
   padding: var(--space-2) var(--space-3);
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 600;
   font-size: var(--text-sm);
 }
 

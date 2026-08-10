@@ -332,7 +332,7 @@ export default function PortfolioPanel({ apiKey }) {
   const hasOptions = positions.some(isOption);
 
   return (
-    <Panel title="PORTFOLIO" loading={false} areaClass="area-full">
+    <Panel title="Portfolio" loading={false} areaClass="area-full">
       <div className="portfolio-toolbar" style={{ marginBottom: 12 }}>
         <button type="button" className="amber" onClick={() => setShowAddForm((v) => !v)}>
           + Add

@@ -48,7 +48,7 @@ export default function MarketWirePanel({ apiKey }) {
   if (!apiKey) return null;
 
   return (
-    <Panel title="MARKET WIRE" loading={loading && headlines.length === 0} areaClass="area-wire">
+    <Panel title="Market Wire" loading={loading && headlines.length === 0} areaClass="area-wire">
       {error && headlines.length === 0 ? (
         <div className="empty-state">— n/a (source unavailable)</div>
       ) : headlines.length === 0 ? (

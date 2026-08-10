@@ -3,7 +3,7 @@ const QUICK_TICKERS = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META'];
 export default function QuickSearchStrip({ current, onOpenTicker }) {
   return (
     <div className="recently-viewed">
-      <span className="muted recently-viewed-label">QUICK SEARCH:</span>
+      <span className="muted recently-viewed-label">Quick search:</span>
       {QUICK_TICKERS.map((ticker) => (
         <button
           key={ticker}

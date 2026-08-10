@@ -22,7 +22,7 @@ export default function SnapshotPanel({ quote, profile, metrics, latestVolume, l
   const priceFlash = useFlashOnChange(quote?.c);
 
   return (
-    <Panel title="SNAPSHOT" loading={loading} areaClass="area-snapshot">
+    <Panel title="Snapshot" loading={loading} areaClass="area-snapshot">
       {error && !quote ? (
         <div className="empty-state">— n/a (source unavailable)</div>
       ) : (
