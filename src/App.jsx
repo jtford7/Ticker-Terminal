@@ -22,6 +22,7 @@ import OptionsLeanPanel from './components/OptionsLeanPanel.jsx';
 import OptionsLeanHistoryPanel from './components/OptionsLeanHistoryPanel.jsx';
 import OptionsChainPanel from './components/OptionsChainPanel.jsx';
 import VolatilityPanel from './components/VolatilityPanel.jsx';
+import OpportunitiesPanel from './components/OpportunitiesPanel.jsx';
 import ComingSoonPanel from './components/ComingSoonPanel.jsx';
 import ScreenerPanel from './components/ScreenerPanel.jsx';
 import ListsPanel from './components/ListsPanel.jsx';
@@ -542,17 +543,24 @@ export default function App() {
               ))}
             </div>
             {loadedSymbol ? (
-              <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+              <>
+                <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+                <OpportunitiesPanel
+                  symbol={loadedSymbol}
+                  chain={chain}
+                  loading={chainLoading}
+                  error={chainError}
+                  price={displayQuote?.c}
+                  ivHvRatio={ivHvRatio}
+                  realizedVolPct={realizedVol}
+                  daysToEarnings={daysToEarnings}
+                />
+              </>
             ) : (
               <div className="panel area-full">
                 <div className="empty-state">Load a ticker to see options opportunities here.</div>
               </div>
             )}
-            <ComingSoonPanel title="Top Opportunities">
-              A ranked, filterable table of chain contracts scored by liquidity, probability of profit, and
-              risk-adjusted return is next up for this page -- the Options Lean above is today's single-ticker
-              heuristic read.
-            </ComingSoonPanel>
             <OptionsLeanHistoryPanel loadedSymbol={loadedSymbol} horizon={optionsHorizon} onOpenTicker={openTicker} />
           </div>
 
