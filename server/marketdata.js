@@ -135,6 +135,13 @@ export async function getOptionsChain(params = {}) {
   });
 
   if (!upstream.ok) {
+    // Logged server-side only (never sent to the client, which only ever
+    // sees the sanitized `marketdata_http_${status}` below) so the real
+    // upstream error text -- rate limit detail, plan restriction, etc. --
+    // is visible in the server's own logs (e.g. Render's dashboard) for
+    // debugging, without risking the token leaking into a client response.
+    const bodyText = await upstream.text().catch(() => '');
+    console.error(`[marketdata] ${upstream.status} for ${underlying}: ${bodyText.slice(0, 500)}`);
     throw new Error(`marketdata_http_${upstream.status}`);
   }
 
