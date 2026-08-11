@@ -2,11 +2,10 @@ import Panel from './Panel.jsx';
 import KVRow from './KVRow.jsx';
 import { fmtPct, colorClassForSign } from '../lib/format.js';
 
-export default function MacroBackdropPanel({ vixLevel, treasury10y, spyPrice, spyChangePct, regime, loading }) {
+export default function MacroBackdropPanel({ treasury10y, spyPrice, spyChangePct, regime, loading }) {
   return (
     <Panel title="Macro Backdrop" loading={loading} areaClass="area-macro-backdrop">
       <div className="macro-backdrop-grid">
-        <KVRow label="VIX (Volatility)" value={vixLevel != null ? vixLevel.toFixed(1) : null} />
         <KVRow label="10Y Treasury" value={treasury10y != null ? `${treasury10y.toFixed(2)}%` : null} />
         <KVRow
           label="S&P 500"

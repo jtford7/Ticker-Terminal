@@ -17,7 +17,6 @@ export default function StatHeader({
   ivHvRatio,
   realizedVol,
   nextEarningsLabel,
-  vixLevel,
   spyChangePct,
   treasury10y,
   week52High,
@@ -43,12 +42,6 @@ export default function StatHeader({
         valueClass="mono"
       />
       <StatTile label="Next Earnings" value={nextEarningsLabel} valueClass="mono" />
-      <StatTile
-        label="VIX"
-        value={vixLevel != null ? vixLevel.toFixed(1) : null}
-        sub={vixLevel != null ? (vixLevel < 20 ? 'Low-vol regime' : vixLevel < 30 ? 'Elevated' : 'High-vol regime') : null}
-        valueClass="mono"
-      />
       <StatTile
         label="10Y Yield"
         value={treasury10y != null ? `${treasury10y.toFixed(2)}%` : null}
