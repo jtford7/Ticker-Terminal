@@ -60,6 +60,8 @@ import {
   DEFAULT_MIN_VOLUME,
   STRIKE_LIMIT,
 } from './lib/optionsChain.js';
+import { getAvailableExpirations, filterByExpiration } from './lib/optionsExpirations.js';
+import ExpirationToggle from './components/ExpirationToggle.jsx';
 import { daysBetween, fmtDate } from './lib/format.js';
 
 const PANEL_KEYS = [
@@ -215,6 +217,7 @@ export default function App() {
     setLatestVolume(null);
     setChain(null);
     setChainError(null);
+    setSelectedExpiration(null);
     lastChainKeyRef.current = null;
 
     if (!apiKey) {
@@ -401,9 +404,6 @@ export default function App() {
   const week52High = pick(metricRoot(data.metrics), KEYS.week52High);
   const week52Low = pick(metricRoot(data.metrics), KEYS.week52Low);
   const realizedVol = computeRealizedVol(data.candles);
-  const chainAtmIv = computeAtmIv(chain?.contracts, displayQuote?.c);
-  const chainAtmIvPct = chainAtmIv != null ? chainAtmIv * 100 : null;
-  const ivHvRatio = chainAtmIvPct != null && realizedVol ? chainAtmIvPct / realizedVol : null;
   const nextEarningsLabel = nextEarnings
     ? `${fmtDate(nextEarnings.date)}${daysToEarnings != null ? ` (${daysToEarnings}d)` : ''}`
     : null;
@@ -433,19 +433,20 @@ export default function App() {
   const selectedLean = optionsLean[optionsHorizon];
 
   // Shared options-chain fetch -- see OPTIONS_CHAIN_PAGES/chain state above.
-  // Cached per symbol+DTE via lastChainKeyRef so switching between the four
-  // options-related pages doesn't re-issue the metered MarketData.app call.
+  // Pulls every expiration for the symbol in one request (no dte filter) so
+  // the Opportunities/Volatility/Strategies/Chain pages can toggle between
+  // real expiration dates entirely client-side instead of each date needing
+  // its own metered MarketData.app call. Cached per symbol via
+  // lastChainKeyRef so switching between those four pages, or toggling the
+  // expiration, doesn't re-fetch.
   useEffect(() => {
-    const targetDte = selectedLean?.dte;
-    if (!OPTIONS_CHAIN_PAGES.includes(activePage) || !loadedSymbol || !targetDte) return;
-    const key = `${loadedSymbol}:${targetDte}`;
-    if (lastChainKeyRef.current === key) return;
-    lastChainKeyRef.current = key;
+    if (!OPTIONS_CHAIN_PAGES.includes(activePage) || !loadedSymbol) return;
+    if (lastChainKeyRef.current === loadedSymbol) return;
+    lastChainKeyRef.current = loadedSymbol;
     let cancelled = false;
     setChainLoading(true);
     setChainError(null);
     fetchOptionsChain(loadedSymbol, {
-      dte: targetDte,
       strikeLimit: STRIKE_LIMIT,
       minOpenInterest: DEFAULT_MIN_OPEN_INTEREST,
       minVolume: DEFAULT_MIN_VOLUME,
@@ -462,7 +463,26 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activePage, loadedSymbol, selectedLean?.dte]);
+  }, [activePage, loadedSymbol]);
+
+  // Available expirations from the shared chain, nearest-first -- and which
+  // one is currently selected across Opportunities/Volatility/Strategies/
+  // Chain. Defaults to the nearest expiration whenever the chain (re)loads
+  // for a new symbol; a manual pick sticks until the symbol changes.
+  const availableExpirations = getAvailableExpirations(chain?.contracts);
+  const [selectedExpiration, setSelectedExpiration] = useState(null);
+  useEffect(() => {
+    if (availableExpirations.length === 0) return;
+    if (!availableExpirations.some((e) => e.expiration === selectedExpiration)) {
+      setSelectedExpiration(availableExpirations[0].expiration);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chain]);
+
+  const selectedExpirationContracts = filterByExpiration(chain?.contracts, selectedExpiration);
+  const chainAtmIv = computeAtmIv(selectedExpirationContracts, displayQuote?.c);
+  const chainAtmIvPct = chainAtmIv != null ? chainAtmIv * 100 : null;
+  const ivHvRatio = chainAtmIvPct != null && realizedVol ? chainAtmIvPct / realizedVol : null;
 
   // One snapshot per ticker per horizon per day, recorded whenever a fully
   // computed lean is on screen -- there's no bulk background scan for this
@@ -544,9 +564,11 @@ export default function App() {
             {loadedSymbol ? (
               <>
                 <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+                <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
                 <OpportunitiesPanel
                   symbol={loadedSymbol}
                   chain={chain}
+                  expiration={selectedExpiration}
                   loading={chainLoading}
                   error={chainError}
                   price={displayQuote?.c}
@@ -600,27 +622,15 @@ export default function App() {
           </div>
 
           <div style={{ display: activePage === 'volatility' ? 'block' : 'none' }}>
-            <div className="horizon-selector">
-              {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`horizon-chip ${optionsHorizon === key ? 'active' : ''}`}
-                  onClick={() => setOptionsHorizon(key)}
-                  title={`${config.label}: ${Math.round(config.technicalWeight * 100)}% technicals / ${Math.round(config.financialWeight * 100)}% long-term financials`}
-                >
-                  {config.label}
-                </button>
-              ))}
-            </div>
+            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
             {loadedSymbol ? (
               <VolatilityPanel
                 symbol={loadedSymbol}
                 chain={chain}
+                expiration={selectedExpiration}
                 loading={chainLoading}
                 error={chainError}
                 price={displayQuote?.c}
-                targetDte={selectedLean.dte}
                 realizedVol={realizedVol}
               />
             ) : (
@@ -662,8 +672,16 @@ export default function App() {
           </div>
 
           <div style={{ display: activePage === 'strategies' ? 'block' : 'none' }}>
+            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
             {loadedSymbol ? (
-              <StrategiesPanel chain={chain} loading={chainLoading} error={chainError} price={displayQuote?.c} realizedVolPct={realizedVol} />
+              <StrategiesPanel
+                chain={chain}
+                expiration={selectedExpiration}
+                loading={chainLoading}
+                error={chainError}
+                price={displayQuote?.c}
+                realizedVolPct={realizedVol}
+              />
             ) : (
               <div className="panel area-full">
                 <div className="empty-state">Load a ticker to see graded strategies here.</div>
@@ -693,29 +711,17 @@ export default function App() {
           </div>
 
           <div style={{ display: activePage === 'chain' ? 'block' : 'none' }}>
-            <div className="horizon-selector">
-              {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`horizon-chip ${optionsHorizon === key ? 'active' : ''}`}
-                  onClick={() => setOptionsHorizon(key)}
-                  title={`${config.label}: ${Math.round(config.technicalWeight * 100)}% technicals / ${Math.round(config.financialWeight * 100)}% long-term financials`}
-                >
-                  {config.label}
-                </button>
-              ))}
-            </div>
+            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
             {loadedSymbol ? (
               <OptionsChainPanel
                 symbol={loadedSymbol}
                 active={activePage === 'chain'}
                 chain={chain}
+                expiration={selectedExpiration}
                 loading={chainLoading}
                 error={chainError}
                 bias={selectedLean.bias}
                 price={displayQuote?.c}
-                targetDte={selectedLean.dte}
               />
             ) : (
               <div className="panel area-full">

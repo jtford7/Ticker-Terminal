@@ -1,12 +1,15 @@
+// General -> specific: a snapshot, then stock-level analysis (fundamentals,
+// catalysts), then options analysis from broad context (vol) down to
+// curated picks, constructed positions, and finally the raw chain.
 const PRIMARY_PAGES = [
-  ['opportunities', 'OP', 'Opportunities'],
   ['overview', 'OV', 'Overview'],
-  ['volatility', 'VL', 'Volatility'],
   ['valuation', 'VM', 'Valuation'],
-  ['strategies', 'ST', 'Strategies'],
   ['earnings', 'ER', 'Earnings'],
-  ['chain', 'CH', 'Chain'],
   ['news', 'NW', 'News'],
+  ['volatility', 'VL', 'Volatility'],
+  ['opportunities', 'OP', 'Opportunities'],
+  ['strategies', 'ST', 'Strategies'],
+  ['chain', 'CH', 'Chain'],
 ];
 
 const SECONDARY_PAGES = [

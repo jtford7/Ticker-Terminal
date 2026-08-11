@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Panel from './Panel.jsx';
 import { rankOpportunities } from '../lib/optionsOpportunities.js';
 import { describeChainError } from '../lib/optionsChain.js';
+import { filterByExpiration } from '../lib/optionsExpirations.js';
 import { fmtPrice, fmtPct } from '../lib/format.js';
 
 function fmtIv(v) {
@@ -14,30 +15,17 @@ function verdictClass(verdict) {
   return 'verdict-down';
 }
 
-const DTE_BUCKETS = [
-  ['any', 'Any', () => true],
-  ['0-14', '0-14d', (dte) => dte <= 14],
-  ['15-45', '15-45d', (dte) => dte > 14 && dte <= 45],
-  ['46+', '46d+', (dte) => dte > 45],
-];
-
-export default function OpportunitiesPanel({ symbol, chain, loading, error, price, ivHvRatio, realizedVolPct, daysToEarnings }) {
+export default function OpportunitiesPanel({ symbol, chain, expiration, loading, error, price, ivHvRatio, realizedVolPct, daysToEarnings }) {
   const [sideFilter, setSideFilter] = useState('any');
-  const [dteFilter, setDteFilter] = useState('any');
   const [minScore, setMinScore] = useState(0);
 
   const ranked = useMemo(() => {
-    if (!chain?.contracts) return [];
-    return rankOpportunities(chain.contracts, { price, ivHvRatio, realizedVolPct, daysToEarnings });
-  }, [chain, price, ivHvRatio, realizedVolPct, daysToEarnings]);
+    const contracts = filterByExpiration(chain?.contracts, expiration);
+    if (contracts.length === 0) return [];
+    return rankOpportunities(contracts, { price, ivHvRatio, realizedVolPct, daysToEarnings });
+  }, [chain, expiration, price, ivHvRatio, realizedVolPct, daysToEarnings]);
 
-  const dteBucketFn = DTE_BUCKETS.find(([key]) => key === dteFilter)?.[2] ?? (() => true);
-  const filtered = ranked.filter(
-    (r) =>
-      (sideFilter === 'any' || r.contract.side === sideFilter) &&
-      dteBucketFn(r.contract.dte) &&
-      r.score >= minScore
-  );
+  const filtered = ranked.filter((r) => (sideFilter === 'any' || r.contract.side === sideFilter) && r.score >= minScore);
 
   return (
     <Panel title="Top Opportunities" loading={loading} areaClass="area-full">
@@ -66,16 +54,6 @@ export default function OpportunitiesPanel({ symbol, chain, loading, error, pric
                 <option value="any">Any</option>
                 <option value="call">Call</option>
                 <option value="put">Put</option>
-              </select>
-            </label>
-            <label>
-              DTE
-              <select value={dteFilter} onChange={(e) => setDteFilter(e.target.value)}>
-                {DTE_BUCKETS.map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
               </select>
             </label>
             <label>

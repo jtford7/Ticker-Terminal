@@ -80,22 +80,3 @@ export function computeExpectedMove(price, iv, dte) {
   if (price == null || iv == null || dte == null || dte <= 0) return null;
   return price * iv * Math.sqrt(dte / 365);
 }
-
-// Picks the handful of contracts closest to the suggested strike (price
-// skewed by half the expected move, in the lean's direction) on the
-// relevant side -- 'call'/'put' for a directional lean, both sides for
-// neutral. Contracts are assumed pre-filtered for liquidity server-side
-// (minOpenInterest/minVolume query params), so this only sorts/selects.
-export function selectCandidateContracts(contracts, { bias, price, expectedMove, count = 6 }) {
-  if (!Array.isArray(contracts) || contracts.length === 0 || price == null) return [];
-
-  const side = bias === 'CALL' ? 'call' : bias === 'PUT' ? 'put' : null;
-  const skew = expectedMove != null ? expectedMove * 0.5 : 0;
-  const targetStrike = bias === 'CALL' ? price + skew : bias === 'PUT' ? price - skew : price;
-
-  return contracts
-    .filter((c) => (side ? c.side === side : true) && c.strike != null)
-    .sort((a, b) => Math.abs(a.strike - targetStrike) - Math.abs(b.strike - targetStrike))
-    .slice(0, count)
-    .sort((a, b) => a.strike - b.strike);
-}
