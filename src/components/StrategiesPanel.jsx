@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import Panel from './Panel.jsx';
 import { generateVerticals, buildIronCondor, STRATEGY_LABELS } from '../lib/optionsStrategies.js';
+import { describeChainError } from '../lib/optionsChain.js';
 import { fmtPrice, fmtPct } from '../lib/format.js';
 
 function verdictClass(verdict) {
@@ -116,7 +117,7 @@ export default function StrategiesPanel({ chain, loading, error, price, realized
   if (error) {
     return (
       <Panel title="Strategies" loading={loading} areaClass="area-full">
-        <div className="empty-state">— n/a (source unavailable: {error})</div>
+        <div className="empty-state">— n/a ({describeChainError(error)})</div>
       </Panel>
     );
   }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Panel from './Panel.jsx';
 import KVRow from './KVRow.jsx';
 import LineChart from './LineChart.jsx';
-import { computeAtmIv, computeExpectedMove, fetchOptionsChain, DEFAULT_MIN_OPEN_INTEREST, DEFAULT_MIN_VOLUME } from '../lib/optionsChain.js';
+import { computeAtmIv, computeExpectedMove, fetchOptionsChain, describeChainError, DEFAULT_MIN_OPEN_INTEREST, DEFAULT_MIN_VOLUME } from '../lib/optionsChain.js';
 import { computeTermStructure, computeSmile } from '../lib/volatilitySurface.js';
 import { fmtIv } from './OptionsChainPanel.jsx';
 import { fmtPrice, fmtPct } from '../lib/format.js';
@@ -52,7 +52,7 @@ export default function VolatilityPanel({ symbol, chain, loading, error, price, 
           — n/a (MARKETDATA_TOKEN isn't configured on the server, so real chain-implied volatility isn't available)
         </div>
       ) : error ? (
-        <div className="empty-state">— n/a (source unavailable: {error})</div>
+        <div className="empty-state">— n/a ({describeChainError(error)})</div>
       ) : !chain && !loading ? (
         <div className="empty-state">No chain data yet.</div>
       ) : contracts.length === 0 && !loading ? (
@@ -95,7 +95,7 @@ export default function VolatilityPanel({ symbol, chain, loading, error, price, 
                 </p>
                 {surfaceError && (
                   <p className="footnote red" style={{ marginTop: 6, marginBottom: 0 }}>
-                    — n/a (source unavailable: {surfaceError})
+                    — n/a ({describeChainError(surfaceError)})
                   </p>
                 )}
               </>

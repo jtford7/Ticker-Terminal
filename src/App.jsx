@@ -541,19 +541,6 @@ export default function App() {
               unmounted) so an in-progress Screener scan survives switching
               pages instead of being silently orphaned mid-scan. */}
           <div style={{ display: activePage === 'opportunities' ? 'block' : 'none' }}>
-            <div className="horizon-selector">
-              {Object.entries(OPTIONS_LEAN_HORIZONS).map(([key, config]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`horizon-chip ${optionsHorizon === key ? 'active' : ''}`}
-                  onClick={() => setOptionsHorizon(key)}
-                  title={`${config.label}: ${Math.round(config.technicalWeight * 100)}% technicals / ${Math.round(config.financialWeight * 100)}% long-term financials`}
-                >
-                  {config.label}
-                </button>
-              ))}
-            </div>
             {loadedSymbol ? (
               <>
                 <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />

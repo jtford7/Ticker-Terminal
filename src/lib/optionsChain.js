@@ -29,6 +29,30 @@ export async function fetchOptionsChain(symbol, params = {}) {
   return json;
 }
 
+// Turns the terse error codes fetchOptionsChain()/server errors surface
+// into something a user can actually act on, instead of a bare HTTP status.
+export function describeChainError(error) {
+  if (!error) return null;
+  if (error === 'options_chain_unconfigured') {
+    return "MARKETDATA_TOKEN isn't configured on the server";
+  }
+  const httpMatch = /^options_chain_http_(\d+)$/.exec(error);
+  if (httpMatch) {
+    const status = httpMatch[1];
+    if (['502', '503', '504'].includes(status)) {
+      return `MarketData.app returned HTTP ${status} -- usually a transient issue on their end, try again shortly`;
+    }
+    if (['401', '403'].includes(status)) {
+      return `MarketData.app rejected the request (HTTP ${status}) -- check that MARKETDATA_TOKEN is set and still valid`;
+    }
+    if (status === '429') {
+      return 'MarketData.app rate limit hit (HTTP 429) -- try again shortly';
+    }
+    return `MarketData.app returned HTTP ${status}`;
+  }
+  return error;
+}
+
 // Average of the nearest call and put IV at the strike closest to the
 // current price -- MarketData.app doesn't return a single "ATM IV" field,
 // so this approximates it from the chain itself.

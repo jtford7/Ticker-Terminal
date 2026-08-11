@@ -1,6 +1,6 @@
 import Panel from './Panel.jsx';
 import KVRow from './KVRow.jsx';
-import { computeAtmIv, computeExpectedMove, selectCandidateContracts, DEFAULT_MIN_OPEN_INTEREST, DEFAULT_MIN_VOLUME } from '../lib/optionsChain.js';
+import { computeAtmIv, computeExpectedMove, selectCandidateContracts, describeChainError, DEFAULT_MIN_OPEN_INTEREST, DEFAULT_MIN_VOLUME } from '../lib/optionsChain.js';
 import { fmtPrice, fmtPct } from '../lib/format.js';
 
 export function fmtIv(v) {
@@ -28,7 +28,7 @@ export default function OptionsChainPanel({ symbol, active, chain, loading, erro
           Lean panel above still works off stock-market data alone)
         </div>
       ) : error ? (
-        <div className="empty-state">— n/a (source unavailable: {error})</div>
+        <div className="empty-state">— n/a ({describeChainError(error)})</div>
       ) : !chain ? (
         <div className="empty-state">{loading ? 'Loading chain…' : 'No chain data yet.'}</div>
       ) : contracts.length === 0 ? (
