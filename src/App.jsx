@@ -30,6 +30,7 @@ import ListsPanel from './components/ListsPanel.jsx';
 import TrendsPanel from './components/TrendsPanel.jsx';
 import { getApiKey, setApiKey as persistApiKey } from './lib/apiKey.js';
 import { getFredKey, setFredKey as persistFredKey } from './lib/fredKey.js';
+import { getMarketDataKey, setMarketDataKey as persistMarketDataKey } from './lib/marketDataKey.js';
 import {
   getQuote,
   getProfile,
@@ -107,6 +108,7 @@ function emptyState(value) {
 export default function App() {
   const [apiKey, setApiKeyState] = useState(() => getApiKey());
   const [fredKey, setFredKeyState] = useState(() => getFredKey());
+  const [marketDataKey, setMarketDataKeyState] = useState(() => getMarketDataKey());
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
   const [scoreWeights, setScoreWeights] = useState(() => loadScoreWeights());
   const [activePage, setActivePage] = useState('overview');
@@ -368,11 +370,13 @@ export default function App() {
     loadTicker(ticker);
   }
 
-  function handleSaveApiKey(key, newFredKey, newWeights) {
+  function handleSaveApiKey(key, newFredKey, newMarketDataKey, newWeights) {
     persistApiKey(key);
     setApiKeyState(key);
     persistFredKey(newFredKey);
     setFredKeyState(newFredKey);
+    persistMarketDataKey(newMarketDataKey);
+    setMarketDataKeyState(newMarketDataKey);
     if (newWeights) {
       saveScoreWeights(newWeights);
       setScoreWeights(newWeights);
@@ -441,8 +445,9 @@ export default function App() {
   // expiration, doesn't re-fetch.
   useEffect(() => {
     if (!OPTIONS_CHAIN_PAGES.includes(activePage) || !loadedSymbol) return;
-    if (lastChainKeyRef.current === loadedSymbol) return;
-    lastChainKeyRef.current = loadedSymbol;
+    const key = `${loadedSymbol}:${marketDataKey}`;
+    if (lastChainKeyRef.current === key) return;
+    lastChainKeyRef.current = key;
     let cancelled = false;
     setChainLoading(true);
     setChainError(null);
@@ -450,6 +455,7 @@ export default function App() {
       strikeLimit: STRIKE_LIMIT,
       minOpenInterest: DEFAULT_MIN_OPEN_INTEREST,
       minVolume: DEFAULT_MIN_VOLUME,
+      marketDataKey: marketDataKey || undefined,
     })
       .then((json) => {
         if (!cancelled) setChain(json);
@@ -463,7 +469,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activePage, loadedSymbol]);
+  }, [activePage, loadedSymbol, marketDataKey]);
 
   // Available expirations from the shared chain, nearest-first -- and which
   // one is currently selected across Opportunities/Volatility/Strategies/
@@ -788,6 +794,7 @@ export default function App() {
         <ApiKeyModal
           initialKey={apiKey}
           initialFredKey={fredKey}
+          initialMarketDataKey={marketDataKey}
           initialWeights={scoreWeights}
           onSave={handleSaveApiKey}
           onClose={() => setSettingsOpen(false)}

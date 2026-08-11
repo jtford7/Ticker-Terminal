@@ -44,12 +44,7 @@ export default function OptionsChainPanel({ symbol, active, chain, expiration, l
 
   return (
     <Panel title="Live Options Chain" loading={loading} areaClass="area-full">
-      {error === 'options_chain_unconfigured' ? (
-        <div className="empty-state">
-          — n/a (MARKETDATA_TOKEN isn't configured on the server, so real chain data isn't available; the Options
-          Lean panel above still works off stock-market data alone)
-        </div>
-      ) : error ? (
+      {error ? (
         <div className="empty-state">— n/a ({describeChainError(error)})</div>
       ) : !chain ? (
         <div className="empty-state">{loading ? 'Loading chain…' : 'No chain data yet.'}</div>

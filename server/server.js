@@ -62,15 +62,19 @@ app.get('/api/candles', async (req, res) => {
   }
 });
 
-// MarketData.app options chain -- proxied server-side both because the
-// token (MARKETDATA_TOKEN) must never reach the browser, and to keep the
-// request shape/validation in one place (server/marketdata.js). Requires
-// MARKETDATA_TOKEN to be set in the server's environment; there's no
-// account-level free tier assumption here the way there is for Finnhub, so
-// this route is inert (returns 500) until that's configured.
+// MarketData.app options chain -- proxied server-side to keep the request
+// shape/validation in one place (server/marketdata.js). The token itself
+// can come from either end: this deployment's own MARKETDATA_TOKEN env var
+// (site-wide, shared across every visitor), or a per-request `marketDataKey`
+// the browser sends (stored in that visitor's own localStorage, same
+// bring-your-own-key pattern as the FRED key below) -- the latter takes
+// priority when present, same as Finnhub/FRED already work. Relayed only,
+// never persisted server-side. Without either, this route is inert (returns
+// 500).
 const OPTIONS_SIDE_WHITELIST = new Set(['call', 'put']);
 const OPTIONS_RANGE_WHITELIST = new Set(['itm', 'otm', 'all']);
 const OPTIONS_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MARKETDATA_KEY_RE = /^[A-Za-z0-9._-]{10,128}$/;
 
 app.get('/api/options/chain/:underlying', async (req, res) => {
   const underlying = String(req.params.underlying || '').toUpperCase();
@@ -78,8 +82,23 @@ app.get('/api/options/chain/:underlying', async (req, res) => {
     return res.status(400).json({ error: 'invalid_symbol' });
   }
 
-  const { dte, expiration, side, range, strike, delta, weekly, monthly, quarterly, minOpenInterest, minVolume, maxBidAskSpreadPct, strikeLimit, date } =
-    req.query;
+  const {
+    dte,
+    expiration,
+    side,
+    range,
+    strike,
+    delta,
+    weekly,
+    monthly,
+    quarterly,
+    minOpenInterest,
+    minVolume,
+    maxBidAskSpreadPct,
+    strikeLimit,
+    date,
+    marketDataKey,
+  } = req.query;
 
   if (side !== undefined && !OPTIONS_SIDE_WHITELIST.has(side)) {
     return res.status(400).json({ error: 'invalid_side' });
@@ -89,6 +108,9 @@ app.get('/api/options/chain/:underlying', async (req, res) => {
   }
   if (date !== undefined && !OPTIONS_DATE_RE.test(date)) {
     return res.status(400).json({ error: 'invalid_date' });
+  }
+  if (marketDataKey !== undefined && !MARKETDATA_KEY_RE.test(marketDataKey)) {
+    return res.status(400).json({ error: 'invalid_marketdata_key' });
   }
 
   try {
@@ -108,6 +130,7 @@ app.get('/api/options/chain/:underlying', async (req, res) => {
       maxBidAskSpreadPct,
       strikeLimit,
       date,
+      token: marketDataKey,
     });
     res.set('Cache-Control', 'no-store');
     res.json({ underlying, raw, contracts });

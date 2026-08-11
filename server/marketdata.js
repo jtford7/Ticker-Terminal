@@ -97,6 +97,9 @@ function normalizeContracts(raw) {
  * @param {number|string} [params.maxBidAskSpreadPct]
  * @param {number|string} [params.strikeLimit] - caps the number of strikes returned, centered near the money
  * @param {string} [params.date] - YYYY-MM-DD, requests a historical end-of-day chain instead of the live one
+ * @param {string} [params.token] - per-request MarketData.app token supplied by the browser (see
+ *   server.js's /api/options/chain route), used instead of the server's own MARKETDATA_TOKEN when
+ *   present -- lets a visitor bring their own key rather than requiring the site owner to configure one.
  * @returns {Promise<{raw: object, contracts: Array<object>}>}
  *
  * @example
@@ -111,7 +114,7 @@ function normalizeContracts(raw) {
  * });
  */
 export async function getOptionsChain(params = {}) {
-  const token = process.env.MARKETDATA_TOKEN;
+  const token = params.token || process.env.MARKETDATA_TOKEN;
   if (!token) {
     throw new Error('MARKETDATA_TOKEN is not configured');
   }

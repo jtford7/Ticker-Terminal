@@ -23,11 +23,7 @@ export default function VolatilityPanel({ symbol, chain, expiration, loading, er
 
   return (
     <Panel title="Volatility" loading={loading} areaClass="area-full">
-      {error === 'options_chain_unconfigured' ? (
-        <div className="empty-state">
-          — n/a (MARKETDATA_TOKEN isn't configured on the server, so real chain-implied volatility isn't available)
-        </div>
-      ) : error ? (
+      {error ? (
         <div className="empty-state">— n/a ({describeChainError(error)})</div>
       ) : !chain && !loading ? (
         <div className="empty-state">No chain data yet.</div>

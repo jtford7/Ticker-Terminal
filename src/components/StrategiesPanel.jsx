@@ -107,15 +107,6 @@ export default function StrategiesPanel({ chain, expiration, loading, error, pri
   const bestBullPut = verticals.find((v) => v.kind === 'bull_put');
   const bestBearCall = verticals.find((v) => v.kind === 'bear_call');
 
-  if (error === 'options_chain_unconfigured') {
-    return (
-      <Panel title="Strategies" loading={loading} areaClass="area-full">
-        <div className="empty-state">
-          — n/a (MARKETDATA_TOKEN isn't configured on the server, so real chain data isn't available)
-        </div>
-      </Panel>
-    );
-  }
   if (error) {
     return (
       <Panel title="Strategies" loading={loading} areaClass="area-full">
