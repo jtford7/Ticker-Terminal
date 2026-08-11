@@ -1642,6 +1642,38 @@ th.sortable:hover {
   overflow-y: auto;
 }
 
+/* ---------- options page sub-tabs (Volatility/Opportunities/Strategies/Chain) ---------- */
+
+.options-subtab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 var(--space-3) var(--space-3);
+}
+
+.options-subtab {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 6px 12px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.options-subtab:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.options-subtab.active {
+  background: var(--panel-hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* ---------- options horizon selector ---------- */
 
 .horizon-selector {

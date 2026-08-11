@@ -60,20 +60,27 @@ import { daysBetween, fmtDate } from './lib/format.js';
 const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news', 'edgar', 'peers'];
 
 // Pages that fetch a real options chain (a metered MarketData.app call) --
-// visiting any one of these triggers the shared chain fetch in App, cached
-// per symbol+DTE so switching between them doesn't refetch.
-const OPTIONS_CHAIN_PAGES = ['opportunities', 'volatility', 'strategies', 'chain'];
+// visiting this page triggers the shared chain fetch in App, cached per
+// symbol+DTE so switching between its sub-tabs doesn't refetch.
+const OPTIONS_CHAIN_PAGES = ['options'];
+
+// Sub-tabs within the single "Options" page -- ordered general-to-specific,
+// same rationale as the old separate sidebar entries: broad vol context,
+// then curated picks, then constructed positions, then the raw chain.
+const OPTIONS_SUB_TABS = [
+  ['volatility', 'Volatility'],
+  ['opportunities', 'Opportunities'],
+  ['strategies', 'Strategies'],
+  ['chain', 'Chain'],
+];
 
 // Pages that show the persistent stat-tile header + quick-search row (i.e.
 // every page whose content is scoped to whatever ticker is loaded).
 const TICKER_SCOPED_PAGES = [
-  'opportunities',
+  'options',
   'overview',
-  'volatility',
   'valuation',
-  'strategies',
   'earnings',
-  'chain',
   'news',
 ];
 
@@ -92,6 +99,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
   const [scoreWeights, setScoreWeights] = useState(() => loadScoreWeights());
   const [activePage, setActivePage] = useState('overview');
+  const [optionsSubTab, setOptionsSubTab] = useState('volatility');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [optionsHorizon, setOptionsHorizon] = useState('short');
 
@@ -528,8 +536,6 @@ export default function App() {
                 <StatHeader
                   price={displayQuote?.c}
                   todayChangePct={displayQuote?.dp}
-                  atmIv={chainAtmIvPct}
-                  ivHvRatio={ivHvRatio}
                   realizedVol={realizedVol}
                   nextEarningsLabel={nextEarningsLabel}
                   spyChangePct={spyQuote?.dp}
@@ -543,29 +549,98 @@ export default function App() {
           {/* Every page stays mounted once visited (hidden via CSS, not
               unmounted) so an in-progress Screener scan survives switching
               pages instead of being silently orphaned mid-scan. */}
-          <div style={{ display: activePage === 'opportunities' ? 'block' : 'none' }}>
-            {loadedSymbol ? (
-              <>
-                <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />
-                <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
-                <OpportunitiesPanel
+          <div style={{ display: activePage === 'options' ? 'block' : 'none' }}>
+            <div className="options-subtab-row">
+              {OPTIONS_SUB_TABS.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`options-subtab${optionsSubTab === key ? ' active' : ''}`}
+                  onClick={() => setOptionsSubTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
+
+            <div style={{ display: optionsSubTab === 'volatility' ? 'block' : 'none' }}>
+              {loadedSymbol ? (
+                <VolatilityPanel
                   symbol={loadedSymbol}
                   chain={chain}
                   expiration={selectedExpiration}
                   loading={chainLoading}
                   error={chainError}
                   price={displayQuote?.c}
-                  ivHvRatio={ivHvRatio}
-                  realizedVolPct={realizedVol}
-                  daysToEarnings={daysToEarnings}
+                  realizedVol={realizedVol}
                 />
-              </>
-            ) : (
-              <div className="panel area-full">
-                <div className="empty-state">Load a ticker to see options opportunities here.</div>
-              </div>
-            )}
-            <OptionsLeanHistoryPanel loadedSymbol={loadedSymbol} horizon={optionsHorizon} onOpenTicker={openTicker} />
+              ) : (
+                <div className="panel area-full">
+                  <div className="empty-state">Load a ticker to see its volatility profile here.</div>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: optionsSubTab === 'opportunities' ? 'block' : 'none' }}>
+              {loadedSymbol ? (
+                <>
+                  <OptionsLeanPanel lean={selectedLean} loading={loading.metrics || loading.technicals || loading.earnings} />
+                  <OpportunitiesPanel
+                    symbol={loadedSymbol}
+                    chain={chain}
+                    expiration={selectedExpiration}
+                    loading={chainLoading}
+                    error={chainError}
+                    price={displayQuote?.c}
+                    ivHvRatio={ivHvRatio}
+                    realizedVolPct={realizedVol}
+                    daysToEarnings={daysToEarnings}
+                  />
+                </>
+              ) : (
+                <div className="panel area-full">
+                  <div className="empty-state">Load a ticker to see options opportunities here.</div>
+                </div>
+              )}
+              <OptionsLeanHistoryPanel loadedSymbol={loadedSymbol} horizon={optionsHorizon} onOpenTicker={openTicker} />
+            </div>
+
+            <div style={{ display: optionsSubTab === 'strategies' ? 'block' : 'none' }}>
+              {loadedSymbol ? (
+                <StrategiesPanel
+                  chain={chain}
+                  expiration={selectedExpiration}
+                  loading={chainLoading}
+                  error={chainError}
+                  price={displayQuote?.c}
+                  realizedVolPct={realizedVol}
+                />
+              ) : (
+                <div className="panel area-full">
+                  <div className="empty-state">Load a ticker to see graded strategies here.</div>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: optionsSubTab === 'chain' ? 'block' : 'none' }}>
+              {loadedSymbol ? (
+                <OptionsChainPanel
+                  symbol={loadedSymbol}
+                  active={activePage === 'options' && optionsSubTab === 'chain'}
+                  chain={chain}
+                  expiration={selectedExpiration}
+                  loading={chainLoading}
+                  error={chainError}
+                  bias={selectedLean.bias}
+                  price={displayQuote?.c}
+                />
+              ) : (
+                <div className="panel area-full">
+                  <div className="empty-state">Load a ticker to see its live options chain here.</div>
+                </div>
+              )}
+            </div>
           </div>
 
           <div style={{ display: activePage === 'overview' ? 'block' : 'none' }}>
@@ -603,25 +678,6 @@ export default function App() {
             )}
           </div>
 
-          <div style={{ display: activePage === 'volatility' ? 'block' : 'none' }}>
-            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
-            {loadedSymbol ? (
-              <VolatilityPanel
-                symbol={loadedSymbol}
-                chain={chain}
-                expiration={selectedExpiration}
-                loading={chainLoading}
-                error={chainError}
-                price={displayQuote?.c}
-                realizedVol={realizedVol}
-              />
-            ) : (
-              <div className="panel area-full">
-                <div className="empty-state">Load a ticker to see its volatility profile here.</div>
-              </div>
-            )}
-          </div>
-
           <div style={{ display: activePage === 'valuation' ? 'block' : 'none' }}>
             {loadedSymbol ? (
               <div className="valuation-grid">
@@ -653,24 +709,6 @@ export default function App() {
             )}
           </div>
 
-          <div style={{ display: activePage === 'strategies' ? 'block' : 'none' }}>
-            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
-            {loadedSymbol ? (
-              <StrategiesPanel
-                chain={chain}
-                expiration={selectedExpiration}
-                loading={chainLoading}
-                error={chainError}
-                price={displayQuote?.c}
-                realizedVolPct={realizedVol}
-              />
-            ) : (
-              <div className="panel area-full">
-                <div className="empty-state">Load a ticker to see graded strategies here.</div>
-              </div>
-            )}
-          </div>
-
           <div style={{ display: activePage === 'earnings' ? 'block' : 'none' }}>
             {loadedSymbol ? (
               <CatalystsPanel
@@ -685,26 +723,6 @@ export default function App() {
             ) : (
               <div className="panel area-intro-standalone">
                 <div className="empty-state">Enter a ticker above to see its earnings.</div>
-              </div>
-            )}
-          </div>
-
-          <div style={{ display: activePage === 'chain' ? 'block' : 'none' }}>
-            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
-            {loadedSymbol ? (
-              <OptionsChainPanel
-                symbol={loadedSymbol}
-                active={activePage === 'chain'}
-                chain={chain}
-                expiration={selectedExpiration}
-                loading={chainLoading}
-                error={chainError}
-                bias={selectedLean.bias}
-                price={displayQuote?.c}
-              />
-            ) : (
-              <div className="panel area-full">
-                <div className="empty-state">Load a ticker to see its live options chain here.</div>
               </div>
             )}
           </div>

@@ -13,8 +13,6 @@ function StatTile({ label, value, sub, valueClass }) {
 export default function StatHeader({
   price,
   todayChangePct,
-  atmIv,
-  ivHvRatio,
   realizedVol,
   nextEarningsLabel,
   spyChangePct,
@@ -27,12 +25,6 @@ export default function StatHeader({
         label="Price"
         value={price != null ? fmtPrice(price) : null}
         sub={todayChangePct != null ? `${fmtPct(todayChangePct)} today` : null}
-        valueClass="mono"
-      />
-      <StatTile
-        label="ATM IV"
-        value={atmIv != null ? `${atmIv.toFixed(1)}%` : null}
-        sub={ivHvRatio != null ? `IV/HV ${ivHvRatio.toFixed(2)}` : 'Visit Chain to load'}
         valueClass="mono"
       />
       <StatTile

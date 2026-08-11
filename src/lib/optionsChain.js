@@ -2,8 +2,16 @@
 // Opportunities, Strategies pages) should request the same liquidity floor
 // and strike window so they can share one fetch per symbol/DTE instead of
 // each hitting the metered MarketData.app endpoint separately.
-export const DEFAULT_MIN_OPEN_INTEREST = 100;
-export const DEFAULT_MIN_VOLUME = 10;
+//
+// minVolume is a *daily traded volume* floor, which for a single-expiration
+// snapshot only ever reflects that day's trading -- monthly expirations more
+// than a few weeks out routinely see zero contracts trade on any given day
+// even when they carry real open interest, so a nonzero minVolume here was
+// silently dropping every contract (and therefore the whole expiration) for
+// anything past the front month. Left at 0 so distant expirations still
+// surface; open interest is a steadier liquidity signal and stays filtered.
+export const DEFAULT_MIN_OPEN_INTEREST = 25;
+export const DEFAULT_MIN_VOLUME = 0;
 export const STRIKE_LIMIT = 20;
 
 // Client-side fetch wrapper for GET /api/options/chain/:underlying
