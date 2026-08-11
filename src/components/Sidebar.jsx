@@ -44,14 +44,46 @@ function NavGroup({ pages, activePage, onSelect }) {
   );
 }
 
-export default function Sidebar({ activePage, onSelect }) {
+export default function Sidebar({ activePage, onSelect, mobileOpen, onCloseMobile }) {
+  // Below the mobile breakpoint the sidebar is an off-canvas drawer (see
+  // .sidebar's `transform` in global.css) rather than a permanent column --
+  // a fixed 200px-wide column ate more than half of a phone-width screen
+  // otherwise. Selecting a page closes the drawer; a backdrop behind it
+  // also closes on tap.
   return (
-    <nav className="sidebar">
-      <NavGroup pages={PRIMARY_PAGES} activePage={activePage} onSelect={onSelect} />
-      <div className="sidebar-divider" />
-      <NavGroup pages={SECONDARY_PAGES} activePage={activePage} onSelect={onSelect} />
-      <div className="sidebar-divider" />
-      <NavGroup pages={TOOLS_PAGES} activePage={activePage} onSelect={onSelect} />
-    </nav>
+    <>
+      {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
+      <nav className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
+        <button type="button" className="sidebar-close" onClick={onCloseMobile} aria-label="Close menu">
+          ✕
+        </button>
+        <NavGroup
+          pages={PRIMARY_PAGES}
+          activePage={activePage}
+          onSelect={(key) => {
+            onSelect(key);
+            onCloseMobile?.();
+          }}
+        />
+        <div className="sidebar-divider" />
+        <NavGroup
+          pages={SECONDARY_PAGES}
+          activePage={activePage}
+          onSelect={(key) => {
+            onSelect(key);
+            onCloseMobile?.();
+          }}
+        />
+        <div className="sidebar-divider" />
+        <NavGroup
+          pages={TOOLS_PAGES}
+          activePage={activePage}
+          onSelect={(key) => {
+            onSelect(key);
+            onCloseMobile?.();
+          }}
+        />
+      </nav>
+    </>
   );
 }
