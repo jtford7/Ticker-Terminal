@@ -31,15 +31,7 @@ import TrendsPanel from './components/TrendsPanel.jsx';
 import { getApiKey, setApiKey as persistApiKey } from './lib/apiKey.js';
 import { getFredKey, setFredKey as persistFredKey } from './lib/fredKey.js';
 import { getMarketDataKey, setMarketDataKey as persistMarketDataKey } from './lib/marketDataKey.js';
-import {
-  getQuote,
-  getProfile,
-  getMetrics,
-  getEarningsCalendar,
-  getCompanyNews,
-  getRecommendationTrends,
-  getPriceTarget,
-} from './lib/finnhub.js';
+import { getQuote, getProfile, getMetrics, getEarningsCalendar, getCompanyNews } from './lib/finnhub.js';
 import { getCandles } from './lib/candles.js';
 import { computeTechnicals } from './lib/technicals.js';
 import { computeRealizedVol } from './lib/volatility.js';
@@ -65,19 +57,7 @@ import { getAvailableExpirations, filterByExpiration } from './lib/optionsExpira
 import ExpirationToggle from './components/ExpirationToggle.jsx';
 import { daysBetween, fmtDate } from './lib/format.js';
 
-const PANEL_KEYS = [
-  'quote',
-  'profile',
-  'metrics',
-  'technicals',
-  'candles',
-  'earnings',
-  'news',
-  'edgar',
-  'peers',
-  'recommendation',
-  'priceTarget',
-];
+const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news', 'edgar', 'peers'];
 
 // Pages that fetch a real options chain (a metered MarketData.app call) --
 // visiting any one of these triggers the shared chain fetch in App, cached
@@ -165,24 +145,18 @@ export default function App() {
     };
   }, [fredKey]);
 
-  // VIX and SPY are market-wide, not ticker-specific -- fetched once (like
-  // macro data above) rather than per ticker load.
-  const [vixQuote, setVixQuote] = useState(null);
+  // SPY is market-wide, not ticker-specific -- fetched once (like macro
+  // data above) rather than per ticker load. (VIX used to be fetched here
+  // too, but Finnhub's free tier doesn't include index quotes -- ^VIX
+  // consistently 403'd, so it was dropped rather than shown as permanent
+  // n/a.)
   const [spyQuote, setSpyQuote] = useState(null);
   useEffect(() => {
     if (!apiKey) {
-      setVixQuote(null);
       setSpyQuote(null);
       return;
     }
     let cancelled = false;
-    getQuote('^VIX', apiKey)
-      .then((d) => {
-        if (!cancelled) setVixQuote(d);
-      })
-      .catch(() => {
-        if (!cancelled) setVixQuote(null);
-      });
     getQuote('SPY', apiKey)
       .then((d) => {
         if (!cancelled) setSpyQuote(d);
@@ -254,16 +228,6 @@ export default function App() {
         .then((d) => patchData('news', d))
         .catch(() => patchError('news', true))
         .finally(() => patchLoading('news', false)),
-
-      getRecommendationTrends(symbol, apiKey)
-        .then((d) => patchData('recommendation', d))
-        .catch(() => patchError('recommendation', true))
-        .finally(() => patchLoading('recommendation', false)),
-
-      getPriceTarget(symbol, apiKey)
-        .then((d) => patchData('priceTarget', d))
-        .catch(() => patchError('priceTarget', true))
-        .finally(() => patchLoading('priceTarget', false)),
 
       // SEC EDGAR needs no API key, but only gets fetched alongside everything
       // else here (behind the Finnhub-key gate above) since it's a
@@ -561,7 +525,6 @@ export default function App() {
                   ivHvRatio={ivHvRatio}
                   realizedVol={realizedVol}
                   nextEarningsLabel={nextEarningsLabel}
-                  vixLevel={vixQuote?.c}
                   spyChangePct={spyQuote?.dp}
                   treasury10y={macroScore.treasury10yLevel}
                   week52High={week52High}
@@ -618,7 +581,6 @@ export default function App() {
                   error={errors.metrics}
                 />
                 <MacroBackdropPanel
-                  vixLevel={vixQuote?.c}
                   treasury10y={macroScore.treasury10yLevel}
                   spyPrice={spyQuote?.c}
                   spyChangePct={spyQuote?.dp}
@@ -707,12 +669,9 @@ export default function App() {
               <CatalystsPanel
                 earnings={data.earnings}
                 news={data.news}
-                recommendation={data.recommendation}
-                priceTarget={data.priceTarget}
-                price={displayQuote?.c}
-                loading={loading.earnings || loading.news}
-                error={errors.earnings && errors.news}
-                sections={['earnings', 'analysts', 'target']}
+                loading={loading.earnings}
+                error={errors.earnings}
+                sections={['earnings']}
                 title="Earnings"
                 areaClass="area-full"
               />
@@ -748,9 +707,6 @@ export default function App() {
               <CatalystsPanel
                 earnings={data.earnings}
                 news={data.news}
-                recommendation={data.recommendation}
-                priceTarget={data.priceTarget}
-                price={displayQuote?.c}
                 loading={loading.news}
                 error={errors.news}
                 sections={['news']}

@@ -72,25 +72,6 @@ export async function getMarketNews(apiKey, opts) {
   return cachedGet(key, url, opts);
 }
 
-// Analyst recommendation trends and price target -- unconfirmed whether
-// these are actually included on Finnhub's free tier (same category of
-// uncertainty that turned out to gate FCF/capex behind a paid add-on; see
-// src/lib/edgar.js). Built the same way regardless: if the free tier
-// doesn't have it, Finnhub returns an empty array/object rather than an
-// error, which the UI already renders as "n/a" like any other missing
-// field -- no special-casing needed either way.
-export async function getRecommendationTrends(symbol, apiKey) {
-  const key = `${symbol}:recommendation`;
-  const url = `${BASE}/stock/recommendation?symbol=${encodeURIComponent(symbol)}&token=${apiKey}`;
-  return cachedGet(key, url);
-}
-
-export async function getPriceTarget(symbol, apiKey) {
-  const key = `${symbol}:price-target`;
-  const url = `${BASE}/stock/price-target?symbol=${encodeURIComponent(symbol)}&token=${apiKey}`;
-  return cachedGet(key, url);
-}
-
 export async function getCompanyNews(symbol, apiKey) {
   const key = `${symbol}:news`;
   const from = dateStr(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000));

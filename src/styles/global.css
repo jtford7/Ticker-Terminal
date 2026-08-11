@@ -1287,7 +1287,7 @@ th.sortable:hover {
   /* Fixed column count (one per tile) rather than auto-fit/minmax --
      always stays a single row, shrinking each tile at narrow widths
      instead of wrapping to a second row. */
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border-bottom: 1px solid var(--line);
