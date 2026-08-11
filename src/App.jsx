@@ -456,6 +456,13 @@ export default function App() {
       minOpenInterest: DEFAULT_MIN_OPEN_INTEREST,
       minVolume: DEFAULT_MIN_VOLUME,
       marketDataKey: marketDataKey || undefined,
+      // Bounded to standard monthly expirations rather than every listed
+      // weekly/LEAP -- fetching literally every expiration for a symbol in
+      // one request (no dte/expiration filter at all) risks a large,
+      // slow response that can time out upstream, especially on a free-tier
+      // key. Monthlies alone still cover a normal date range for the
+      // expiration toggle without that risk.
+      monthly: true,
     })
       .then((json) => {
         if (!cancelled) setChain(json);
