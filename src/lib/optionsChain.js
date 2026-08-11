@@ -24,7 +24,9 @@ export async function fetchOptionsChain(symbol, params = {}) {
   const res = await fetch(`/api/options/chain/${encodeURIComponent(symbol)}${qs ? `?${qs}` : ''}`);
   const json = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(json?.error === 'server_misconfigured' ? 'options_chain_unconfigured' : `options_chain_http_${res.status}`);
+    if (json?.error === 'server_misconfigured') throw new Error('options_chain_unconfigured');
+    if (json?.error === 'invalid_marketdata_key') throw new Error('options_chain_invalid_key');
+    throw new Error(`options_chain_http_${res.status}`);
   }
   return json;
 }
@@ -34,7 +36,10 @@ export async function fetchOptionsChain(symbol, params = {}) {
 export function describeChainError(error) {
   if (!error) return null;
   if (error === 'options_chain_unconfigured') {
-    return "MARKETDATA_TOKEN isn't configured on the server";
+    return "No MarketData.app key available -- paste one into Settings (gear icon) to see real options data";
+  }
+  if (error === 'options_chain_invalid_key') {
+    return "That MarketData.app key doesn't look right -- check it in Settings (gear icon)";
   }
   const httpMatch = /^options_chain_http_(\d+)$/.exec(error);
   if (httpMatch) {
@@ -43,7 +48,7 @@ export function describeChainError(error) {
       return `MarketData.app returned HTTP ${status} -- usually a transient issue on their end, try again shortly`;
     }
     if (['401', '403'].includes(status)) {
-      return `MarketData.app rejected the request (HTTP ${status}) -- check that MARKETDATA_TOKEN is set and still valid`;
+      return `MarketData.app rejected the request (HTTP ${status}) -- check your MarketData.app key in Settings (gear icon)`;
     }
     if (status === '429') {
       return 'MarketData.app rate limit hit (HTTP 429) -- try again shortly';

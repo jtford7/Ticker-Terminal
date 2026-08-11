@@ -29,11 +29,7 @@ export default function OpportunitiesPanel({ symbol, chain, expiration, loading,
 
   return (
     <Panel title="Top Opportunities" loading={loading} areaClass="area-full">
-      {error === 'options_chain_unconfigured' ? (
-        <div className="empty-state">
-          — n/a (MARKETDATA_TOKEN isn't configured on the server, so real chain data isn't available)
-        </div>
-      ) : error ? (
+      {error ? (
         <div className="empty-state">— n/a ({describeChainError(error)})</div>
       ) : !chain && !loading ? (
         <div className="empty-state">No chain data yet.</div>

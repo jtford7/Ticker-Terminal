@@ -16,9 +16,10 @@ function pctOf(w) {
   return Math.round(w * 100);
 }
 
-export default function ApiKeyModal({ initialKey, initialFredKey, initialWeights, onSave, onClose }) {
+export default function ApiKeyModal({ initialKey, initialFredKey, initialMarketDataKey, initialWeights, onSave, onClose }) {
   const [value, setValue] = useState(initialKey || '');
   const [fredValue, setFredValue] = useState(initialFredKey || '');
+  const [marketDataValue, setMarketDataValue] = useState(initialMarketDataKey || '');
   // Held as whole percents in the form -- easier to reason about than 0-1
   // floats, and converted back on save.
   const [gradePct, setGradePct] = useState(() => {
@@ -46,7 +47,7 @@ export default function ApiKeyModal({ initialKey, initialFredKey, initialWeights
       GRADE_FIELDS.map(([k]) => [k, (Number(gradePct[k]) || 0) / total])
     );
     const mv = Math.min(100, Math.max(0, Number(multiplePct) || 0)) / 100;
-    onSave(value.trim(), fredValue.trim(), {
+    onSave(value.trim(), fredValue.trim(), marketDataValue.trim(), {
       grade,
       valueGroups: { multipleVsHistory: mv, growthCashAdjusted: 1 - mv },
     });
@@ -101,6 +102,28 @@ export default function ApiKeyModal({ initialKey, initialFredKey, initialWeights
             </a>{' '}
             (free account, instant key). Adds the Macro sub-score to Composite Score (rates, CPI,
             unemployment, yield curve). Grade still works without it, just re-weighted over the other three.
+          </p>
+        </div>
+        <div className="modal-field">
+          <label htmlFor="marketdata-key-input">MarketData.app API Key (optional)</label>
+          <input
+            id="marketdata-key-input"
+            type="text"
+            spellCheck={false}
+            autoComplete="off"
+            value={marketDataValue}
+            onChange={(e) => setMarketDataValue(e.target.value)}
+            placeholder="e.g. WlZ3TjJhQmNkZWZnaGlqa2xt..."
+          />
+          <p className="footnote">
+            Free key at{' '}
+            <a href="https://www.marketdata.app/" target="_blank" rel="noreferrer">
+              marketdata.app
+            </a>{' '}
+            (100 requests/day free). Powers the real options chain -- Opportunities, Volatility,
+            Strategies, and Chain pages all need this to show anything beyond the heuristic Options
+            Lean read. Sent with each chain request and used in place of this deployment's own key,
+            if one is even configured -- nothing is required from the site owner for this to work.
           </p>
         </div>
         <div className="modal-field">
