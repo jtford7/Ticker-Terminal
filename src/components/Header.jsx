@@ -99,7 +99,7 @@ export default function Header({
           title="Configure Finnhub API key"
           aria-label="API key settings"
         >
-          {apiKeySet ? 'API KEY ⚙' : 'SET API KEY ⚙'}
+          {apiKeySet ? 'API Key ⚙' : 'Set API Key ⚙'}
         </button>
       </div>
 

@@ -106,7 +106,7 @@ export default function ListsPanel({ onOpenTicker, active }) {
   const customSelected = customLists.find((l) => l.id === customSelectedId) ?? null;
 
   return (
-    <Panel title="LISTS" loading={false} areaClass="area-full">
+    <Panel title="Lists" loading={false} areaClass="area-full">
       <p className="footnote" style={{ marginTop: 0 }}>
         Browse S&amp;P 500 sectors, the broader-coverage batches, and your own custom lists here, then add a
         whole list to your Screener watchlist in one click -- moved out of the Screener toolbar to keep that

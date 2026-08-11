@@ -11,7 +11,7 @@ body {
 }
 
 body {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: 1.45;
 }
@@ -38,7 +38,7 @@ a:hover {
 button,
 input,
 select {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--text);
   background: var(--panel);
@@ -48,9 +48,8 @@ select {
 
 button {
   cursor: pointer;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 7px 14px;
+  font-weight: 600;
+  padding: 8px 16px;
   border-radius: var(--radius-pill);
   transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
@@ -216,6 +215,95 @@ select {
   grid-area: catalysts;
 }
 
+/* ---------- overview page grid ---------- */
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas:
+    'chart chart'
+    'snapshot snapshot'
+    'week-range macro-backdrop'
+    'technicals technicals';
+  gap: var(--space-3);
+  padding: var(--space-3);
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .overview-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'chart'
+      'snapshot'
+      'week-range'
+      'macro-backdrop'
+      'technicals';
+  }
+}
+
+.area-week-range {
+  grid-area: week-range;
+}
+.area-macro-backdrop {
+  grid-area: macro-backdrop;
+}
+
+.week-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--red), var(--warn), var(--green));
+  position: relative;
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.week-range-marker {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 18px;
+  background: var(--text);
+  border-radius: 1px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.week-range-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.macro-backdrop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-4);
+}
+
+/* ---------- valuation page grid ---------- */
+
+.valuation-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas:
+    'fundamentals valuation'
+    'peers peers';
+  gap: var(--space-3);
+  padding: var(--space-3);
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .valuation-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'fundamentals'
+      'valuation'
+      'peers';
+  }
+}
+
 /* ---------- panel (card) ---------- */
 
 .panel {
@@ -244,11 +332,10 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  font-weight: 600;
-  font-size: var(--text-xs);
+  letter-spacing: 0.01em;
+  color: var(--text);
+  font-weight: 700;
+  font-size: var(--text-base);
   border-bottom: none;
   padding-bottom: var(--space-2);
   margin-bottom: var(--space-3);
@@ -302,9 +389,8 @@ select {
 
 .kv-label {
   color: var(--muted);
-  text-transform: uppercase;
   font-size: var(--text-xs);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 
@@ -454,9 +540,8 @@ select {
 .modal h2 {
   margin: 0 0 4px;
   color: var(--text);
-  font-size: var(--text-base);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .modal p {
@@ -475,7 +560,6 @@ select {
 .modal-field label {
   font-size: var(--text-xs);
   color: var(--muted);
-  text-transform: uppercase;
 }
 
 .modal-actions {
@@ -535,6 +619,9 @@ table {
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--text-sm);
+  /* dense numeric grids keep the monospace face for column alignment --
+     everything else (labels, buttons, panel chrome) uses the sans body font */
+  font-family: var(--font-mono);
 }
 
 th {
@@ -567,6 +654,79 @@ tbody tr:hover {
 .table-scroll {
   overflow-x: auto;
   border-radius: var(--radius-md);
+}
+
+/* ---------- grade hover card (Compare page) ---------- */
+/* The card itself is portal-rendered to document.body with an inline
+   `position: fixed` + top/left (see ComparePanel.jsx) so it isn't clipped
+   by .table-scroll's overflow-x: auto -- only the box's visual styling
+   lives here. */
+
+.grade-hover-trigger {
+  cursor: default;
+  display: inline-block;
+}
+
+.grade-hover-card {
+  z-index: 40;
+  width: 240px;
+  text-align: left;
+  background: var(--panel-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-3);
+  font-weight: 400;
+}
+
+.grade-hover-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.grade-hover-letter {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.grade-hover-row {
+  display: grid;
+  grid-template-columns: 60px 1fr 28px 32px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px 0;
+}
+
+.grade-hover-label {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.grade-hover-bar-track {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.grade-hover-bar-fill {
+  display: block;
+  height: 100%;
+}
+
+.grade-hover-score {
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.grade-hover-weight {
+  font-size: var(--text-xs);
+  text-align: right;
 }
 
 .table-scroll-tall {
@@ -642,6 +802,145 @@ tbody tr:hover {
   background: var(--warn-bg);
 }
 
+/* ---------- inline line chart (Volatility page) ---------- */
+
+.linechart-label {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  fill: var(--muted);
+}
+
+.linechart-marker-label {
+  fill: var(--accent);
+  font-weight: 700;
+}
+
+.volatility-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.volatility-chart-legend {
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  margin-top: var(--space-2);
+}
+
+.volatility-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.volatility-chart-legend .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+}
+
+/* ---------- valuation model panel ---------- */
+
+.valuation-headline {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.valuation-headline-value {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.valuation-model-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.valuation-model-card {
+  padding: var(--space-3);
+}
+
+.valuation-model-value {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- strategies page ---------- */
+
+.strategy-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.strategy-card-title {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: var(--text-base);
+  margin-bottom: 6px;
+}
+
+.strategy-card-legs {
+  font-size: var(--text-sm);
+  color: var(--text);
+  margin-bottom: var(--space-3);
+  line-height: 1.5;
+}
+
+/* ---------- opportunities page ---------- */
+
+.opportunities-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.opportunities-filters label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.opportunities-filters select {
+  padding: 4px 8px;
+}
+
+.side-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  border: 1px solid currentColor;
+}
+
+.side-pill.call {
+  color: var(--green);
+  background: var(--green-bg);
+}
+
+.side-pill.put {
+  color: var(--red);
+  background: var(--red-bg);
+}
+
 .verdict-inputs {
   margin-top: var(--space-2);
   color: var(--muted);
@@ -677,7 +976,6 @@ tbody tr:hover {
 .add-form-field label {
   font-size: var(--text-xs);
   color: var(--muted);
-  text-transform: uppercase;
 }
 
 .add-form-actions {
@@ -872,8 +1170,7 @@ tbody tr:hover {
 
 .score-tile-sub {
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.01em;
   color: var(--muted);
 }
 
@@ -910,6 +1207,103 @@ th.sortable:hover {
   color: var(--accent);
 }
 
+/* ---------- app shell (sidebar + main content) ---------- */
+
+.app-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar {
+  flex-shrink: 0;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-2);
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.sidebar-divider {
+  height: 1px;
+  background: var(--line);
+  margin: var(--space-2) var(--space-2);
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.sidebar-item:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.sidebar-item.active {
+  background: var(--panel-hover);
+  color: var(--accent);
+}
+
+.sidebar-item-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted-2);
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.sidebar-item.active .sidebar-item-code {
+  color: var(--accent);
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- stat header ---------- */
+
+.stat-header {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--bg);
+  padding: var(--space-3) var(--space-4);
+}
+
+.stat-tile-value {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tile-sub {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
 /* ---------- tab bar ---------- */
 
 .tab-bar {
@@ -927,8 +1321,7 @@ th.sortable:hover {
   border-radius: 0;
   padding: var(--space-3) var(--space-4);
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 600;
   font-size: var(--text-sm);
   cursor: pointer;
   white-space: nowrap;
@@ -972,8 +1365,7 @@ th.sortable:hover {
   background: transparent;
   padding: var(--space-2) var(--space-3);
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 600;
   font-size: var(--text-sm);
 }
 
@@ -1179,6 +1571,21 @@ th.sortable:hover {
 }
 
 /* ---------- recently viewed ---------- */
+
+.quick-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-5);
+  row-gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-search-row .recently-viewed {
+  padding: 0;
+  border-bottom: none;
+}
 
 .recently-viewed {
   display: flex;

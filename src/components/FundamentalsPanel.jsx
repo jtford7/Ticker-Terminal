@@ -34,7 +34,7 @@ export default function FundamentalsPanel({ metrics, edgar, loading, error }) {
   const edgarPeriodEnd = fmtFiscalPeriodEnd(edgarFundamentals.fiscalYearEnd);
 
   return (
-    <Panel title="FUNDAMENTALS" loading={loading} areaClass="area-fundamentals">
+    <Panel title="Fundamentals" loading={loading} areaClass="area-fundamentals">
       {error && !metrics ? (
         <div className="empty-state">— n/a (source unavailable)</div>
       ) : (

@@ -5,7 +5,7 @@ export default function PeerComparisonPanel({ peers, loading, onOpenTicker }) {
   const hasPeers = Array.isArray(peers) && peers.length > 0;
 
   return (
-    <Panel title="PEER COMPARISON" loading={loading} areaClass="area-peers">
+    <Panel title="Peer Comparison" loading={loading} areaClass="area-peers">
       {!hasPeers ? (
         <div className="empty-state">— n/a (sector data only available for S&amp;P 500 constituents)</div>
       ) : (

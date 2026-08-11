@@ -362,7 +362,7 @@ export default function ScreenerPanel({ apiKey, fredKey, macroScore, onOpenTicke
   const rows = filteredSortedRows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   return (
-    <Panel title="SCREENER" loading={false} areaClass="area-full">
+    <Panel title="Screener" loading={false} areaClass="area-full">
       <form className="portfolio-toolbar" onSubmit={handleAdd} style={{ marginBottom: 8 }}>
         <input
           value={addInput}

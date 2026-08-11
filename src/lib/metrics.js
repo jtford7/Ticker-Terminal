@@ -35,6 +35,7 @@ export const KEYS = {
   week52High: ['52WeekHigh'],
   week52Low: ['52WeekLow'],
   avgVolume10D: ['10DayAverageTradingVolume'],
+  dividendYield: ['currentDividendYieldTTM', 'dividendYieldIndicatedAnnual'],
 };
 
 export function metricRoot(metricsResponse) {

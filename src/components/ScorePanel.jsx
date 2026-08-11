@@ -64,7 +64,7 @@ export default function ScorePanel({
   const valueSplitPct = Math.round((value?.groupWeights?.multipleVsHistory ?? 0.6) * 100);
   const financial = isFinancialSector(sector);
   return (
-    <Panel title="COMPOSITE SCORE" loading={loading} areaClass="area-score">
+    <Panel title="Composite Score" loading={loading} areaClass="area-score">
       <div className="score-strip">
         <div className="score-main-row">
           <div className="score-grade-box">

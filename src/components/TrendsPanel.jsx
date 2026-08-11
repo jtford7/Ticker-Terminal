@@ -17,7 +17,7 @@ export default function TrendsPanel({ onOpenTicker }) {
   const hasAnyHistory = movers.some((m) => m.current != null);
 
   return (
-    <Panel title="TRENDS" loading={false} areaClass="area-full">
+    <Panel title="Trends" loading={false} areaClass="area-full">
       {watchlist.length === 0 ? (
         <div className="empty-state">Add tickers to your watchlist in the Screener tab first.</div>
       ) : !hasAnyHistory ? (

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Panel from './Panel.jsx';
+import GradeHoverCard from './GradeHoverCard.jsx';
 import { getQuote, getProfile, getMetrics } from '../lib/finnhub.js';
 import { getCandles } from '../lib/candles.js';
 import { computeTechnicals } from '../lib/technicals.js';
@@ -35,6 +37,7 @@ export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker
   const [addInput, setAddInput] = useState('');
   const [results, setResults] = useState({});
   const [loadingTickers, setLoadingTickers] = useState(() => new Set());
+  const [hoverGrade, setHoverGrade] = useState(null); // { ticker, rect }
 
   useEffect(() => {
     saveCompareTickers(tickers);
@@ -121,7 +124,7 @@ export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker
   }
 
   return (
-    <Panel title="COMPARE" loading={false} areaClass="area-full">
+    <Panel title="Compare" loading={false} areaClass="area-full">
       <form className="portfolio-toolbar" onSubmit={handleAdd} style={{ marginBottom: 10 }}>
         <input
           value={addInput}
@@ -170,13 +173,28 @@ export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker
                   {tickers.map((ticker) => {
                     const r = results[ticker];
                     const val = r && !r.error ? row.get(r) : null;
+                    const cellContent = r?.error ? (
+                      <span className="na">err</span>
+                    ) : (
+                      val ?? <span className="na">n/a</span>
+                    );
                     return (
                       <td
                         key={ticker}
                         className={`right num ${r && !r.error ? row.cls?.(r) ?? '' : ''}`}
                         style={row.bold ? { fontWeight: 700 } : undefined}
                       >
-                        {r?.error ? <span className="na">err</span> : val ?? <span className="na">n/a</span>}
+                        {row.label === 'Grade' && r && !r.error ? (
+                          <span
+                            className="grade-hover-trigger"
+                            onMouseEnter={(e) => setHoverGrade({ ticker, rect: e.currentTarget.getBoundingClientRect() })}
+                            onMouseLeave={() => setHoverGrade((prev) => (prev?.ticker === ticker ? null : prev))}
+                          >
+                            {cellContent}
+                          </span>
+                        ) : (
+                          cellContent
+                        )}
                       </td>
                     );
                   })}
@@ -189,9 +207,35 @@ export default function ComparePanel({ apiKey, fredKey, macroScore, onOpenTicker
       <p className="footnote">
         Compare up to {MAX_COMPARE} tickers side by side. Click a ticker's column header to open it in
         the Terminal tab. Grade/Quality/Value/Momentum use the same Composite Score as the Terminal tab. Signal is
-        that Grade relabeled (A+/A → BUY, B/C → HOLD, D/F → SELL) — not a separate model. Informational only, not a
-        trade recommendation.
+        that Grade relabeled (A+/A → BUY, B/C → HOLD, D/F → SELL) — not a separate model. Hover a Grade to see how
+        the four sub-scores blend into it. Informational only, not a trade recommendation.
       </p>
+
+      {hoverGrade &&
+        results[hoverGrade.ticker] &&
+        createPortal(
+          <div
+            className="grade-hover-card"
+            style={{
+              position: 'fixed',
+              top: hoverGrade.rect.bottom + 4,
+              left: Math.max(8, Math.min(window.innerWidth - 248, hoverGrade.rect.right - 240)),
+            }}
+            onMouseEnter={() => setHoverGrade(hoverGrade)}
+            onMouseLeave={() => setHoverGrade(null)}
+          >
+            <GradeHoverCard
+              quality={results[hoverGrade.ticker].quality}
+              value={results[hoverGrade.ticker].value}
+              momentum={results[hoverGrade.ticker].momentum}
+              macro={macroScore}
+              grade={results[hoverGrade.ticker].grade}
+              weights={scoreWeights?.grade}
+              fredKeySet={Boolean(fredKey)}
+            />
+          </div>,
+          document.body
+        )}
     </Panel>
   );
 }

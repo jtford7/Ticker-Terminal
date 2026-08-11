@@ -145,6 +145,7 @@ const MACRO_SERIES = {
   cpi: 'CPIAUCSL', // CPI index (not seasonally adjusted rate) -- YoY computed client-side
   unemployment: 'UNRATE', // unemployment rate, %
   yieldCurve: 'T10Y2Y', // 10Y-2Y treasury yield spread, pp
+  treasury10y: 'DGS10', // 10-year treasury constant maturity rate, %
 };
 const FRED_KEY_RE = /^[A-Za-z0-9]{10,64}$/;
 

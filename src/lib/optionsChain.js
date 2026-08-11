@@ -1,3 +1,11 @@
+// Shared fetch defaults -- every consumer of the chain (Chain, Volatility,
+// Opportunities, Strategies pages) should request the same liquidity floor
+// and strike window so they can share one fetch per symbol/DTE instead of
+// each hitting the metered MarketData.app endpoint separately.
+export const DEFAULT_MIN_OPEN_INTEREST = 100;
+export const DEFAULT_MIN_VOLUME = 10;
+export const STRIKE_LIMIT = 20;
+
 // Client-side fetch wrapper for GET /api/options/chain/:underlying
 // (server/marketdata.js) -- real options-chain data (strikes, bid/ask,
 // volume, open interest, IV, greeks) from MarketData.app, unlike every

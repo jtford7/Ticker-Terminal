@@ -34,7 +34,7 @@ export default function ValuationPanel({ metrics, loading, error }) {
   const notMeaningfulText = (v) => (v != null && !isPositiveNum(v) ? 'NM' : undefined);
 
   return (
-    <Panel title="VALUATION" loading={loading} areaClass="area-valuation">
+    <Panel title="Valuation" loading={loading} areaClass="area-valuation">
       {error && !metrics ? (
         <div className="empty-state">— n/a (source unavailable)</div>
       ) : (
