@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import Panel from './Panel.jsx';
 import { rankOpportunities } from '../lib/optionsOpportunities.js';
+import { describeChainError } from '../lib/optionsChain.js';
 import { fmtPrice, fmtPct } from '../lib/format.js';
 
 function fmtIv(v) {
@@ -45,7 +46,7 @@ export default function OpportunitiesPanel({ symbol, chain, loading, error, pric
           — n/a (MARKETDATA_TOKEN isn't configured on the server, so real chain data isn't available)
         </div>
       ) : error ? (
-        <div className="empty-state">— n/a (source unavailable: {error})</div>
+        <div className="empty-state">— n/a ({describeChainError(error)})</div>
       ) : !chain && !loading ? (
         <div className="empty-state">No chain data yet.</div>
       ) : (

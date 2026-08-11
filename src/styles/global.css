@@ -8,6 +8,11 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--text);
+  /* Tells the browser to use its native dark UI for form controls it
+     renders itself (select dropdown popups, scrollbars, date pickers) --
+     without this, an open <select> shows a white popup no matter how the
+     closed box is styled, since that popup isn't real DOM we can theme. */
+  color-scheme: dark;
 }
 
 body {
@@ -1279,10 +1284,14 @@ th.sortable:hover {
 
 .stat-header {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  /* Fixed column count (one per tile) rather than auto-fit/minmax --
+     always stays a single row, shrinking each tile at narrow widths
+     instead of wrapping to a second row. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border-bottom: 1px solid var(--line);
+  overflow-x: auto;
 }
 
 .stat-tile {
