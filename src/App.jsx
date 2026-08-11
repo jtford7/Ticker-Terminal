@@ -60,18 +60,18 @@ import { daysBetween, fmtDate } from './lib/format.js';
 const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news', 'edgar', 'peers'];
 
 // Pages that fetch a real options chain (a metered MarketData.app call) --
-// visiting this page triggers the shared chain fetch in App, cached per
-// symbol+DTE so switching between its sub-tabs doesn't refetch.
-const OPTIONS_CHAIN_PAGES = ['options'];
+// visiting either page triggers the shared chain fetch in App, cached per
+// symbol+DTE so switching between Options' sub-tabs or over to Options
+// Chain doesn't refetch.
+const OPTIONS_CHAIN_PAGES = ['options', 'chain'];
 
-// Sub-tabs within the single "Options" page -- ordered general-to-specific,
-// same rationale as the old separate sidebar entries: broad vol context,
-// then curated picks, then constructed positions, then the raw chain.
+// Sub-tabs within the "Options" page -- ordered general-to-specific: broad
+// vol context, then curated picks, then constructed positions. Options
+// Chain (the raw chain) lives as its own top-level sidebar page instead.
 const OPTIONS_SUB_TABS = [
   ['volatility', 'Volatility'],
   ['opportunities', 'Opportunities'],
   ['strategies', 'Strategies'],
-  ['chain', 'Chain'],
 ];
 
 // Pages that show the persistent stat-tile header + quick-search row (i.e.
@@ -82,6 +82,7 @@ const TICKER_SCOPED_PAGES = [
   'valuation',
   'earnings',
   'news',
+  'chain',
 ];
 
 function isTypingTarget(el) {
@@ -623,24 +624,26 @@ export default function App() {
               )}
             </div>
 
-            <div style={{ display: optionsSubTab === 'chain' ? 'block' : 'none' }}>
-              {loadedSymbol ? (
-                <OptionsChainPanel
-                  symbol={loadedSymbol}
-                  active={activePage === 'options' && optionsSubTab === 'chain'}
-                  chain={chain}
-                  expiration={selectedExpiration}
-                  loading={chainLoading}
-                  error={chainError}
-                  bias={selectedLean.bias}
-                  price={displayQuote?.c}
-                />
-              ) : (
-                <div className="panel area-full">
-                  <div className="empty-state">Load a ticker to see its live options chain here.</div>
-                </div>
-              )}
-            </div>
+          </div>
+
+          <div style={{ display: activePage === 'chain' ? 'block' : 'none' }}>
+            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
+            {loadedSymbol ? (
+              <OptionsChainPanel
+                symbol={loadedSymbol}
+                active={activePage === 'chain'}
+                chain={chain}
+                expiration={selectedExpiration}
+                loading={chainLoading}
+                error={chainError}
+                bias={selectedLean.bias}
+                price={displayQuote?.c}
+              />
+            ) : (
+              <div className="panel area-full">
+                <div className="empty-state">Load a ticker to see its live options chain here.</div>
+              </div>
+            )}
           </div>
 
           <div style={{ display: activePage === 'overview' ? 'block' : 'none' }}>
