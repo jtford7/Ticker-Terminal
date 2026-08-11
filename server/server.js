@@ -211,7 +211,7 @@ app.get('/api/macro', async (req, res) => {
 // on each request (short in-memory cache to avoid hammering GitHub), so
 // updates show up without any deploy at all.
 const GITHUB_OWNER = process.env.GITHUB_DATA_OWNER || 'jtford7';
-const GITHUB_REPO_NAME = process.env.GITHUB_DATA_REPO || 'Stock-Terminal';
+const GITHUB_REPO_NAME = process.env.GITHUB_DATA_REPO || 'Ticker-Terminal';
 const GITHUB_DATA_BRANCH = process.env.GITHUB_DATA_BRANCH || 'cache-data';
 const BACKGROUND_CACHE_TTL_MS = 60_000;
 const backgroundCache = new Map(); // filename -> { value, storedAt }
