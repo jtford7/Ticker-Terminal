@@ -1,6 +1,7 @@
 import Panel from './Panel.jsx';
 import KVRow from './KVRow.jsx';
 import { computeAtmIv, computeExpectedMove, selectCandidateContracts, describeChainError, DEFAULT_MIN_OPEN_INTEREST, DEFAULT_MIN_VOLUME } from '../lib/optionsChain.js';
+import { filterByExpiration } from '../lib/optionsExpirations.js';
 import { fmtPrice, fmtPct } from '../lib/format.js';
 
 export function fmtIv(v) {
@@ -11,10 +12,11 @@ export function fmtIv(v) {
 // the Chain/Volatility/Opportunities/Strategies pages, by the parent (see
 // App.jsx's chain-fetch effect) since it's a real metered API call against
 // MarketData.app and switching between those pages shouldn't re-fetch it.
-export default function OptionsChainPanel({ symbol, active, chain, loading, error, bias, price, targetDte }) {
+export default function OptionsChainPanel({ symbol, active, chain, expiration, loading, error, bias, price }) {
   if (!active) return null;
 
-  const contracts = chain?.contracts || [];
+  const contracts = filterByExpiration(chain?.contracts, expiration);
+  const targetDte = contracts[0]?.dte ?? null;
   const atmIv = computeAtmIv(contracts, price);
   const expectedMove = computeExpectedMove(price, atmIv, targetDte);
   const emPct = price && expectedMove != null ? (expectedMove / price) * 100 : null;

@@ -1,6 +1,6 @@
 const PRIMARY_PAGES = [
-  ['opportunities', 'OP', 'Opportunities'],
   ['overview', 'OV', 'Overview'],
+  ['opportunities', 'OP', 'Opportunities'],
   ['volatility', 'VL', 'Volatility'],
   ['valuation', 'VM', 'Valuation'],
   ['strategies', 'ST', 'Strategies'],

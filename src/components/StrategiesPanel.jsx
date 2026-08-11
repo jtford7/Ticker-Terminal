@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import Panel from './Panel.jsx';
 import { generateVerticals, buildIronCondor, STRATEGY_LABELS } from '../lib/optionsStrategies.js';
 import { describeChainError } from '../lib/optionsChain.js';
+import { filterByExpiration } from '../lib/optionsExpirations.js';
 import { fmtPrice, fmtPct } from '../lib/format.js';
 
 function verdictClass(verdict) {
@@ -95,11 +96,12 @@ function IronCondorCard({ condor }) {
   );
 }
 
-export default function StrategiesPanel({ chain, loading, error, price, realizedVolPct }) {
+export default function StrategiesPanel({ chain, expiration, loading, error, price, realizedVolPct }) {
   const verticals = useMemo(() => {
-    if (!chain?.contracts) return [];
-    return generateVerticals(chain.contracts, { price, realizedVolPct });
-  }, [chain, price, realizedVolPct]);
+    const contracts = filterByExpiration(chain?.contracts, expiration);
+    if (contracts.length === 0) return [];
+    return generateVerticals(contracts, { price, realizedVolPct });
+  }, [chain, expiration, price, realizedVolPct]);
 
   const condor = useMemo(() => buildIronCondor(verticals), [verticals]);
   const bestBullPut = verticals.find((v) => v.kind === 'bull_put');
