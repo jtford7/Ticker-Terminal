@@ -92,6 +92,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
   const [scoreWeights, setScoreWeights] = useState(() => loadScoreWeights());
   const [activePage, setActivePage] = useState('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [optionsHorizon, setOptionsHorizon] = useState('short');
 
   // Shared options chain -- fetched once per symbol+DTE and reused across
@@ -505,10 +506,16 @@ export default function App() {
         apiKeySet={Boolean(apiKey)}
         onOpenSettings={() => setSettingsOpen(true)}
         tickerInputRef={tickerInputRef}
+        onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
       />
 
       <div className="app-shell">
-        <Sidebar activePage={activePage} onSelect={setActivePage} />
+        <Sidebar
+          activePage={activePage}
+          onSelect={setActivePage}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+        />
 
         <div className="main-content">
           {TICKER_SCOPED_PAGES.includes(activePage) && (

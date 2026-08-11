@@ -13,6 +13,11 @@ body {
      without this, an open <select> shows a white popup no matter how the
      closed box is styled, since that popup isn't real DOM we can theme. */
   color-scheme: dark;
+  /* Safety net against any element (a wide table, an unbreakable-word
+     footnote, etc.) forcing the page wider than the viewport on narrow
+     screens -- everything that legitimately needs horizontal scroll
+     already has its own .table-scroll-style container for it. */
+  overflow-x: hidden;
 }
 
 body {
@@ -1280,6 +1285,76 @@ th.sortable:hover {
   min-width: 0;
 }
 
+.mobile-nav-toggle {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  font-size: var(--text-base);
+  line-height: 1;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.sidebar-close {
+  display: none;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+/* Below this width the sidebar is a fixed-width column ate more than half
+   the screen -- switches to an off-canvas drawer (hidden by translateX,
+   toggled via the hamburger button in Header) instead. */
+@media (max-width: 860px) {
+  .mobile-nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    z-index: 200;
+    transform: translateX(-100%);
+    transition: transform 200ms ease;
+    box-shadow: 2px 0 24px rgba(0, 0, 0, 0.6);
+    overflow-y: auto;
+  }
+
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-end;
+    width: 32px;
+    height: 32px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: var(--text-lg);
+    cursor: pointer;
+    margin-bottom: var(--space-2);
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 150;
+  }
+}
+
 /* ---------- stat header ---------- */
 
 .stat-header {
@@ -1300,6 +1375,16 @@ th.sortable:hover {
   gap: 4px;
   background: var(--bg);
   padding: var(--space-3) var(--space-4);
+}
+
+@media (max-width: 640px) {
+  .stat-header {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+  .stat-tile {
+    padding: var(--space-2) var(--space-3);
+  }
 }
 
 .stat-tile-value {

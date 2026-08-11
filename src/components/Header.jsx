@@ -21,6 +21,7 @@ export default function Header({
   apiKeySet,
   onOpenSettings,
   tickerInputRef,
+  onToggleMobileNav,
 }) {
   function handleChange(e) {
     onInputChange(sanitizeTicker(e.target.value));
@@ -47,6 +48,9 @@ export default function Header({
   return (
     <header className="topbar">
       <div className="topbar-row1">
+        <button type="button" className="mobile-nav-toggle" onClick={onToggleMobileNav} aria-label="Open menu">
+          ☰
+        </button>
         <span className="brand">
           <svg
             className="brand-mark"
