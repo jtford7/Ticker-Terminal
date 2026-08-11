@@ -1,8 +1,9 @@
 // MarketData.app options-chain integration -- server-side only. This file is
 // only ever imported by server/server.js (a standalone Node process, not
 // part of the Vite client bundle), so the token it reads never ships to the
-// browser. Never log the raw upstream response or the Authorization header
-// -- only the sanitized Error messages thrown below should surface upward.
+// browser. Never log the raw upstream response or the request URL (which
+// carries the token as a query param, see getOptionsChain below) -- only
+// the sanitized Error messages thrown below should surface upward.
 
 const MARKETDATA_CHAIN_URL = 'https://api.marketdata.app/v1/options/chain';
 
@@ -124,12 +125,19 @@ export async function getOptionsChain(params = {}) {
     throw new Error('invalid_underlying');
   }
 
+  // Token as a query param, not an Authorization header -- confirmed live
+  // that MarketData.app's chain endpoint returns a clean 200 for
+  // ?token=...&monthly=true hit directly from a browser, while this same
+  // request via the Bearer header was consistently 502ing through this
+  // proxy. Their docs describe both as supported, but empirically only the
+  // query param actually works for this endpoint.
   const query = buildQueryString(params);
-  const url = `${MARKETDATA_CHAIN_URL}/${encodeURIComponent(underlying)}/${query ? `?${query}` : ''}`;
+  const qs = new URLSearchParams(query);
+  qs.set('token', token);
+  const url = `${MARKETDATA_CHAIN_URL}/${encodeURIComponent(underlying)}/?${qs.toString()}`;
 
   const upstream = await fetch(url, {
     headers: {
-      Authorization: `Bearer ${token}`,
       Accept: 'application/json',
     },
   });
