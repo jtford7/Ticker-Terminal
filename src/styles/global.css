@@ -1353,6 +1353,23 @@ th.sortable:hover {
     background: rgba(0, 0, 0, 0.6);
     z-index: 150;
   }
+
+  /* Comfortable touch targets for the drawer's nav items and the options
+     sub-tab row -- both sit well under the ~44px minimum at their desktop
+     padding, which is fine for a mouse pointer but easy to mis-tap. */
+  .sidebar-item,
+  .options-subtab {
+    min-height: 44px;
+  }
+
+  .options-subtab {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .expiration-dropdown-row select {
+    min-height: 40px;
+  }
 }
 
 /* ---------- stat header ---------- */
@@ -1362,7 +1379,7 @@ th.sortable:hover {
   /* Fixed column count (one per tile) rather than auto-fit/minmax --
      always stays a single row, shrinking each tile at narrow widths
      instead of wrapping to a second row. */
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border-bottom: 1px solid var(--line);
@@ -1642,7 +1659,7 @@ th.sortable:hover {
   overflow-y: auto;
 }
 
-/* ---------- options page sub-tabs (Volatility/Opportunities/Strategies/Chain) ---------- */
+/* ---------- options page sub-tabs (Volatility/Opportunities/Strategies) ---------- */
 
 .options-subtab-row {
   display: flex;
