@@ -74,16 +74,6 @@ const OPTIONS_SUB_TABS = [
   ['strategies', 'Strategies'],
 ];
 
-// Pages that show the persistent stat-tile header + quick-search row (i.e.
-// every page whose content is scoped to whatever ticker is loaded).
-const TICKER_SCOPED_PAGES = [
-  'options',
-  'overview',
-  'valuation',
-  'earnings',
-  'news',
-  'chain',
-];
 
 function isTypingTarget(el) {
   return Boolean(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -527,7 +517,7 @@ export default function App() {
         />
 
         <div className="main-content">
-          {TICKER_SCOPED_PAGES.includes(activePage) && (
+          {activePage === 'overview' && (
             <>
               <div className="quick-search-row">
                 <QuickSearchStrip current={loadedSymbol} onOpenTicker={openTicker} />

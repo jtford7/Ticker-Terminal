@@ -1,14 +1,14 @@
-// General -> specific: a snapshot, then stock-level analysis (fundamentals,
-// catalysts), then options analysis -- Volatility/Opportunities/Strategies
-// live together as sub-tabs inside the Options page, with the raw Options
-// Chain as its own page at the end, right before Portfolio.
+// General -> specific: a snapshot, then the raw Options Chain right after
+// it, then stock-level analysis (fundamentals, catalysts), then the rest of
+// options analysis -- Volatility/Opportunities/Strategies live together as
+// sub-tabs inside the Options page.
 const PRIMARY_PAGES = [
   ['overview', 'OV', 'Overview'],
+  ['chain', 'CH', 'Options Chain'],
   ['valuation', 'VM', 'Valuation'],
   ['earnings', 'ER', 'Earnings'],
   ['news', 'NW', 'News'],
   ['options', 'OP', 'Options'],
-  ['chain', 'CH', 'Options Chain'],
 ];
 
 const SECONDARY_PAGES = [

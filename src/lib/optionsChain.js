@@ -12,7 +12,16 @@
 // surface; open interest is a steadier liquidity signal and stays filtered.
 export const DEFAULT_MIN_OPEN_INTEREST = 25;
 export const DEFAULT_MIN_VOLUME = 0;
-export const STRIKE_LIMIT = 20;
+
+// MarketData.app's strikeLimit caps the *total* strikes across the entire
+// response, not per expiration -- with a dozen-plus monthly expirations in
+// play (monthly:true, no dte/from/to bound, so "every" monthly cycle the
+// underlying lists), a low limit like 20 gets almost entirely consumed by
+// the front month alone, leaving distant expirations with few or zero
+// strikes and making them effectively disappear from the expiration
+// toggle. Sized to comfortably cover strikes across a year of monthly
+// expirations (~12 dates) rather than just the nearest one or two.
+export const STRIKE_LIMIT = 300;
 
 // Client-side fetch wrapper for GET /api/options/chain/:underlying
 // (server/marketdata.js) -- real options-chain data (strikes, bid/ask,
