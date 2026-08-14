@@ -1685,6 +1685,9 @@ th.sortable:hover {
 
 .expiration-dropdown-row {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   margin: 0 var(--space-3) var(--space-3);
 }
 
@@ -1699,6 +1702,23 @@ th.sortable:hover {
 .expiration-dropdown-row select {
   font-family: var(--font-mono);
   padding: 6px 10px;
+}
+
+.expiration-block-filter {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.expiration-block-btn {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.expiration-block-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ---------- options chain call/put toggle + price divider ---------- */
