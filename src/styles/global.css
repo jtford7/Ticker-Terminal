@@ -825,6 +825,24 @@ tbody tr:hover {
   font-weight: 700;
 }
 
+/* SVG <text> takes fill, not color, so the .pos/.neg utility classes don't
+   reach it -- the payoff chart's max-profit/max-loss labels get their own
+   fill rules. */
+.payoff-chart {
+  margin: var(--space-2) 0 var(--space-3);
+  display: block;
+}
+
+.payoff-chart .linechart-label.pos {
+  fill: var(--green);
+  font-weight: 700;
+}
+
+.payoff-chart .linechart-label.neg {
+  fill: var(--red);
+  font-weight: 700;
+}
+
 .volatility-charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));

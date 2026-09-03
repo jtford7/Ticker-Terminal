@@ -43,6 +43,23 @@ export function resolveRiskFreeRate(macroSnapshot) {
   return { rate: latest / 100, source: 'FRED DGS3MO', asOf: obs[0].date ?? null };
 }
 
+// Continuous dividend yield q, as a decimal, from the ticker's annual
+// dividend-yield metric (a percentage). Threaded into every probability so
+// a dividend payer's numbers line up with Thinkorswim, which discounts the
+// forward: a yield of a few percent pulls a call's finish/ITM probability
+// down (and a put's up) by more than the 1-2% match tolerance for anything
+// beyond the front month, so leaving it at zero -- fine for a non-payer --
+// would be the largest single source of drift for a KO or an MO. Returns
+// null when the metric is unavailable, so the caller can be honest about
+// whether a dividend was actually applied rather than quietly assuming 0%.
+export function resolveDividendYield(dividendYieldPct) {
+  if (typeof dividendYieldPct !== 'number' || !Number.isFinite(dividendYieldPct)) return null;
+  // Guard against a mis-scaled metric (a decimal 0.03 vs a percent 3, or a
+  // nonsense >40% reading) rather than skewing every probability with it.
+  if (dividendYieldPct < 0 || dividendYieldPct > 40) return null;
+  return dividendYieldPct / 100;
+}
+
 // Default price target: 5% in whichever direction the loaded lean points,
 // rounded to a strike-like increment so the readout opens on a round number
 // rather than $247.8135. Neutral defaults to the upside, matching how the
@@ -90,7 +107,7 @@ function breakevenFor(side, strike, premium) {
  * renders as "n/a" -- the same "n/a over a guess" convention as the rest of
  * this app.
  */
-export function buildAnalyticsRows(contracts, { price, riskFreeRate = RISK_FREE_RATE_FALLBACK, side } = {}) {
+export function buildAnalyticsRows(contracts, { price, riskFreeRate = RISK_FREE_RATE_FALLBACK, dividendYield = 0, side } = {}) {
   if (!Array.isArray(contracts) || !(price > 0)) return [];
   return contracts
     .filter((c) => c.strike != null && (side == null || c.side === side))
@@ -103,9 +120,9 @@ export function buildAnalyticsRows(contracts, { price, riskFreeRate = RISK_FREE_
         contract: c,
         premium,
         breakeven,
-        itmPct: canPrice ? probItm(c.side, price, c.strike, t, c.iv, riskFreeRate) : null,
-        popPct: canPrice && breakeven != null ? probOfProfit(c.side, breakeven, price, t, c.iv, riskFreeRate) : null,
-        touchPct: canPrice ? probTouch(c.strike, price, t, c.iv, riskFreeRate) : null,
+        itmPct: canPrice ? probItm(c.side, price, c.strike, t, c.iv, riskFreeRate, dividendYield) : null,
+        popPct: canPrice && breakeven != null ? probOfProfit(c.side, breakeven, price, t, c.iv, riskFreeRate, dividendYield) : null,
+        touchPct: canPrice ? probTouch(c.strike, price, t, c.iv, riskFreeRate, dividendYield) : null,
       };
     })
     .sort((a, b) => b.contract.strike - a.contract.strike);
@@ -120,7 +137,7 @@ export function buildAnalyticsRows(contracts, { price, riskFreeRate = RISK_FREE_
  * the smile at the target strike; the difference is well inside the noise
  * of an IV that moves every tick.
  */
-export function computeTargetProbability({ price, target, dte, iv, riskFreeRate = RISK_FREE_RATE_FALLBACK }) {
+export function computeTargetProbability({ price, target, dte, iv, riskFreeRate = RISK_FREE_RATE_FALLBACK, dividendYield = 0 }) {
   if (!(price > 0) || !(target > 0) || !(dte > 0) || !(iv > 0)) return null;
   const t = dte / 365;
   const isUpside = target >= price;
@@ -128,10 +145,10 @@ export function computeTargetProbability({ price, target, dte, iv, riskFreeRate 
     target,
     isUpside,
     // Probability of *finishing* beyond the target on expiration day.
-    finishPct: isUpside ? probFinishAbove(target, price, t, iv, riskFreeRate) : probFinishBelow(target, price, t, iv, riskFreeRate),
+    finishPct: isUpside ? probFinishAbove(target, price, t, iv, riskFreeRate, dividendYield) : probFinishBelow(target, price, t, iv, riskFreeRate, dividendYield),
     // Probability of trading through it at any point first -- the relevant
     // one if the plan is to close the position early.
-    touchPct: probTouch(target, price, t, iv, riskFreeRate),
+    touchPct: probTouch(target, price, t, iv, riskFreeRate, dividendYield),
     movePct: ((target - price) / price) * 100,
   };
 }
@@ -157,7 +174,7 @@ export const VERTICAL_LABELS = {
  * Per-share figures throughout (multiply by 100 for one contract), priced
  * at each leg's mid: no commissions, no slippage, no early assignment.
  */
-export function buildVerticalSpread(longLeg, shortLeg, { price, riskFreeRate = RISK_FREE_RATE_FALLBACK } = {}) {
+export function buildVerticalSpread(longLeg, shortLeg, { price, riskFreeRate = RISK_FREE_RATE_FALLBACK, dividendYield = 0 } = {}) {
   if (!longLeg || !shortLeg) return null;
   if (longLeg.optionSymbol === shortLeg.optionSymbol) return { error: 'Long and short legs must be different strikes.' };
   if (longLeg.side !== shortLeg.side) return { error: 'A vertical spread needs both legs on the same side — two calls or two puts.' };
@@ -204,8 +221,8 @@ export function buildVerticalSpread(longLeg, shortLeg, { price, riskFreeRate = R
   const pop =
     t > 0 && ivLeg.iv > 0 && price > 0
       ? isBullish
-        ? probFinishAbove(breakeven, price, t, ivLeg.iv, riskFreeRate)
-        : probFinishBelow(breakeven, price, t, ivLeg.iv, riskFreeRate)
+        ? probFinishAbove(breakeven, price, t, ivLeg.iv, riskFreeRate, dividendYield)
+        : probFinishBelow(breakeven, price, t, ivLeg.iv, riskFreeRate, dividendYield)
       : null;
 
   return {
@@ -225,6 +242,43 @@ export function buildVerticalSpread(longLeg, shortLeg, { price, riskFreeRate = R
     longLeg,
     shortLeg,
   };
+}
+
+// Per-share profit/loss of a built vertical at an expiration price S_T.
+// Each leg pays its intrinsic value; the position also carries the net
+// debit paid (negative) or credit received (positive) up front. Asymptotes
+// to +maxProfit on the favorable side and -maxLoss on the other, which the
+// payoff chart and the test suite both cross-check against the spread's own
+// maxProfit/maxLoss.
+export function verticalPayoffAt(spread, priceAtExpiry) {
+  if (!spread || spread.error) return null;
+  const { side, longLeg, shortLeg, net, isCredit } = spread;
+  const intrinsic = (K) => (side === 'call' ? Math.max(priceAtExpiry - K, 0) : Math.max(K - priceAtExpiry, 0));
+  const legsValue = intrinsic(longLeg.strike) - intrinsic(shortLeg.strike);
+  // Debit spreads pay `net` up front; credit spreads collect it.
+  return legsValue + (isCredit ? net : -net);
+}
+
+// Sampled payoff curve for the chart: the exact piecewise-linear P/L across
+// a price window that always contains both strikes, the breakeven, and the
+// current price, so nothing important falls off the edge of the plot. The
+// window pads one strike-width beyond the outer strike on each side.
+export function spreadPayoffCurve(spread, price, { samples = 96 } = {}) {
+  if (!spread || spread.error) return null;
+  const strikes = [spread.longLeg.strike, spread.shortLeg.strike];
+  const loK = Math.min(...strikes);
+  const hiK = Math.max(...strikes);
+  const pad = Math.max(spread.width, hiK * 0.04);
+  const anchors = [loK - pad, hiK + pad, spread.breakeven, price].filter((v) => v != null && Number.isFinite(v));
+  const lo = Math.max(0, Math.min(...anchors));
+  const hi = Math.max(...anchors);
+  const span = hi - lo || 1;
+  const points = [];
+  for (let i = 0; i <= samples; i++) {
+    const x = lo + (span * i) / samples;
+    points.push({ x, y: verticalPayoffAt(spread, x) });
+  }
+  return { points, lo, hi };
 }
 
 // "5:1" style reward-to-risk. Formatted rather than raw so the ratio reads

@@ -4,6 +4,7 @@ import KVRow from './KVRow.jsx';
 import { computeAtmIv, describeChainError } from '../lib/optionsChain.js';
 import { filterByExpiration } from '../lib/optionsExpirations.js';
 import { fmtIv } from './OptionsChainPanel.jsx';
+import SpreadPayoffChart from './SpreadPayoffChart.jsx';
 import { fmtPrice, fmtPct, fmtNum } from '../lib/format.js';
 import {
   IV_HISTORY_SAMPLES,
@@ -47,6 +48,7 @@ export default function OptionsAnalyticsPanel({
   bias,
   marketDataKey,
   riskFree,
+  dividendYield,
 }) {
   const [side, setSide] = useState(bias === 'PUT' ? 'put' : 'call');
   const [target, setTarget] = useState(null);
@@ -59,6 +61,7 @@ export default function OptionsAnalyticsPanel({
   const [ivError, setIvError] = useState(null);
 
   const rate = riskFree?.rate;
+  const q = dividendYield ?? 0;
   const contracts = useMemo(() => filterByExpiration(chain?.contracts, expiration), [chain, expiration]);
   const dte = contracts[0]?.dte ?? null;
   const atmIv = useMemo(() => computeAtmIv(contracts, price), [contracts, price]);
@@ -116,21 +119,21 @@ export default function OptionsAnalyticsPanel({
   }
 
   const rows = useMemo(
-    () => buildAnalyticsRows(contracts, { price, riskFreeRate: rate, side }),
-    [contracts, price, rate, side]
+    () => buildAnalyticsRows(contracts, { price, riskFreeRate: rate, dividendYield: q, side }),
+    [contracts, price, rate, q, side]
   );
   const bySymbol = useMemo(() => new Map(contracts.map((c) => [c.optionSymbol, c])), [contracts]);
   const spread = useMemo(() => {
     const longLeg = longSymbol ? bySymbol.get(longSymbol) : null;
     const shortLeg = shortSymbol ? bySymbol.get(shortSymbol) : null;
     if (!longLeg || !shortLeg) return null;
-    return buildVerticalSpread(longLeg, shortLeg, { price, riskFreeRate: rate });
-  }, [longSymbol, shortSymbol, bySymbol, price, rate]);
+    return buildVerticalSpread(longLeg, shortLeg, { price, riskFreeRate: rate, dividendYield: q });
+  }, [longSymbol, shortSymbol, bySymbol, price, rate, q]);
 
   const dividerIndex = price != null ? rows.findIndex((r) => r.contract.strike <= price) : -1;
   const ivRank = computeIvRank(atmIv, ivHistory ?? []);
   const regime = describeIvRegime(ivRank?.rank);
-  const targetProb = computeTargetProbability({ price, target, dte, iv: atmIv, riskFreeRate: rate });
+  const targetProb = computeTargetProbability({ price, target, dte, iv: atmIv, riskFreeRate: rate, dividendYield: q });
   const bounds = targetPriceBounds(price);
 
   function toggleLeg(setter, current, optionSymbol) {
@@ -363,6 +366,7 @@ export default function OptionsAnalyticsPanel({
                 <span className="spread-kind">{spread.label}</span>
                 <span className="spread-rr">{fmtRewardRisk(spread.rr)} reward-to-risk</span>
               </div>
+              <SpreadPayoffChart spread={spread} price={price} />
               <KVRow
                 label="Legs"
                 value={`Long ${fmtPrice(spread.longLeg.strike)} ${spread.side} / Short ${fmtPrice(spread.shortLeg.strike)} ${spread.side}`}
@@ -416,12 +420,14 @@ export default function OptionsAnalyticsPanel({
 
           <p className="footnote" style={{ marginTop: 12 }}>
             Probabilities are Black-Scholes at a{' '}
-            {riskFree ? `${(riskFree.rate * 100).toFixed(2)}% risk-free rate (${riskFree.source})` : 'default risk-free rate'},
-            using each contract's own implied volatility from the live chain and calendar days to expiration — the same
-            model and inputs Thinkorswim and OptionStrat use, so these should line up with them closely. They are
-            model outputs, not forecasts: they assume no dividends, no early exercise or assignment, no drift beyond the
-            risk-free rate, and that implied volatility is a correct estimate of future volatility. Spread pricing uses
-            each leg's mid with no commissions or slippage — a real fill will be worse. Informational only, not a
+            {riskFree ? `${(riskFree.rate * 100).toFixed(2)}% risk-free rate (${riskFree.source})` : 'default risk-free rate'}
+            {dividendYield != null ? ` and a ${(dividendYield * 100).toFixed(2)}% dividend yield` : ''}, using each
+            contract's own implied volatility from the live chain and calendar days to expiration — the same model and
+            inputs Thinkorswim and OptionStrat use, so these should line up with them closely. They are
+            model outputs, not forecasts: dividends are modeled as a continuous yield rather than discrete
+            ex-dividend dates, and they assume no early exercise or assignment, no drift beyond the risk-free rate,
+            and that implied volatility is a correct estimate of future volatility. Spread pricing uses each leg's
+            mid with no commissions or slippage — a real fill will be worse. Informational only, not a
             recommendation to trade.
           </p>
         </>

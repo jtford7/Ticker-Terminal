@@ -322,11 +322,16 @@ numbers are *not* heuristics — every figure below is standard Black-Scholes ev
 should agree with Thinkorswim / OptionStrat to well within a percentage point rather than being a judgment-call
 model like Options Lean or the Opportunities score.
 
-- **Risk-free rate.** All of it discounts at the live 3-month T-bill (FRED `DGS3MO`, added to the macro series in
-  `server/server.js` and read by `resolveRiskFreeRate()`), falling back to a hardcoded **4.5%** when no FRED key is
-  configured. The rate in force is stated in the panel's footnote. The pre-existing zero-rate helpers in
-  `optionsOpportunities.js` are deliberately left alone — changing them would silently move every Opportunities and
-  Strategies score — so the analytics path carries `r` and the heuristic scoring path does not.
+- **Risk-free rate and dividends.** All of it discounts at the live 3-month T-bill (FRED `DGS3MO`, added to the
+  macro series in `server/server.js` and read by `resolveRiskFreeRate()`), falling back to a hardcoded **4.5%**
+  when no FRED key is configured, and carries the ticker's **continuous dividend yield** (`resolveDividendYield()`,
+  off the same annual-dividend-yield metric the Valuation panel uses) so a dividend payer's probabilities line up
+  with Thinkorswim, which discounts the forward — leaving `q` at zero is fine for a non-payer but is the single
+  biggest source of drift for a KO or an MO beyond the front month. Both the rate and the yield in force are stated
+  in the panel's footnote; the yield clause is omitted (and `q` silently 0) when the metric is unavailable, rather
+  than asserting a dividend that wasn't applied. The pre-existing zero-rate helpers in `optionsOpportunities.js`
+  are deliberately left alone — changing them would silently move every Opportunities and Strategies score — so the
+  analytics path carries `r` and `q` and the heuristic scoring path does not.
 - **IV Rank / IV Percentile.** `(IV_now − IV_52wLow) / (IV_52wHigh − IV_52wLow) × 100`, alongside the share of
   sampled days that were below today's IV. Both are shown because they disagree exactly where it matters: one spike
   to a 52-week high compresses IV Rank for the rest of the year while leaving IV Percentile intact, so a low rank
@@ -361,11 +366,22 @@ model like Options Lean or the Opportunities score.
 - **Vertical spread builder.** Click **Long** on one strike and **Short** on another and the panel prices the
   spread: net debit/credit, max profit, max loss, breakeven, **reward-to-risk** (formatted the way a trader says it
   — `5:1`, or `1:2.5` below parity), and a **combined PoP** (a vertical's payoff crosses zero exactly once, so the
-  single breakeven probability *is* the probability of profit). Legs must share a side and an expiration —
+  single breakeven probability *is* the probability of profit). It also draws an **OptionStrat-style payoff
+  diagram** (`src/components/SpreadPayoffChart.jsx`, off `spreadPayoffCurve()`): the profit-and-loss-at-expiration
+  curve with the profitable region shaded green and the losing region red, the breakeven and current price marked,
+  and the max-profit / max-loss shelves labeled — the sampled curve is cross-checked in the test suite to never
+  exceed the stated max profit or loss. Legs must share a side and an expiration —
   anything else is a different structure whose max-loss arithmetic would be wrong, so it's rejected with a reason
   rather than a credible-looking wrong number. Per-share and per-contract figures both shown; priced at each leg's
   mid, no commissions or slippage. Distinct from the **Strategies** sub-tab, which auto-generates and grades every
   vertical it can find — this one prices the two legs *you* picked.
+- **Tests.** `scripts/test-options-analytics.mjs` (run with `npm test`, zero dependencies — the math files are
+  ESM and Node runs them directly) pins the model to independently-known reference values (textbook Black-Scholes
+  prices, `N(1.96) ≈ 0.975`), to invariants that would break loudly on any regression (put-call parity to 1e-6,
+  call-ITM + put-ITM = 100, touch ≥ finish, dividend lowering a call's ITM probability), and to the spread
+  arithmetic and payoff asymptotes (`payoff(deep loss) = −maxLoss`, `payoff(breakeven) = 0`). This is what backs
+  the "within 1-2%" bar in the Definition of Done: the numerical error against a high-precision normal CDF is
+  ~1e-7, so any gap against Thinkorswim or OptionStrat comes from differing IV/rate/dividend inputs, not the math.
 - Same convention as the rest of the app: any input the model needs and doesn't have (no IV on a contract, an
   expired tenor, no live price) reads "n/a" rather than being guessed at. Model outputs, not forecasts — they
   assume no dividends, no early exercise or assignment, no drift beyond the risk-free rate, and that IV is a

@@ -55,7 +55,7 @@ import {
   STRIKE_LIMIT,
 } from './lib/optionsChain.js';
 import { getAvailableExpirations, filterByExpiration } from './lib/optionsExpirations.js';
-import { resolveRiskFreeRate } from './lib/optionsAnalytics.js';
+import { resolveRiskFreeRate, resolveDividendYield } from './lib/optionsAnalytics.js';
 import ExpirationToggle from './components/ExpirationToggle.jsx';
 import { daysBetween, fmtDate } from './lib/format.js';
 
@@ -470,6 +470,13 @@ export default function App() {
   // and the chain's PoP column -- the live 3-month T-bill when a FRED key is
   // configured, otherwise the documented 4.5% default.
   const riskFree = resolveRiskFreeRate(macroData);
+  // Continuous dividend yield (decimal) for the same probabilities -- a
+  // dividend payer's ITM/finish probabilities don't match Thinkorswim
+  // without it. null (not 0) when the metric is missing, so the panel can
+  // say whether a dividend was actually applied. dividendYieldPct is
+  // defined below in the valuation-model block; hoisted-read is fine since
+  // both are plain derived consts recomputed each render.
+  const dividendYield = resolveDividendYield(dividendYieldPct);
 
   // One snapshot per ticker per horizon per day, recorded whenever a fully
   // computed lean is on screen -- there's no bulk background scan for this
@@ -577,6 +584,7 @@ export default function App() {
                   bias={selectedLean.bias}
                   marketDataKey={marketDataKey}
                   riskFree={riskFree}
+                  dividendYield={dividendYield}
                 />
               ) : (
                 <div className="panel area-full">
@@ -659,6 +667,7 @@ export default function App() {
                 bias={selectedLean.bias}
                 price={displayQuote?.c}
                 riskFree={riskFree}
+                dividendYield={dividendYield}
               />
             ) : (
               <div className="panel area-full">

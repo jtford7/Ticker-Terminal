@@ -15,7 +15,7 @@ export function fmtIv(v) {
 // direction that favors the buyer (up for a call, down for a put) -- a
 // positive number always means "price needs to move this much further,"
 // regardless of side.
-function breakevenInfo(contract, price, riskFreeRate) {
+function breakevenInfo(contract, price, riskFreeRate, dividendYield) {
   const { side, strike, mid, iv, dte } = contract;
   if (strike == null || mid == null) return { breakeven: null, toBreakevenPct: null, popPct: null };
   const breakeven = side === 'call' ? strike + mid : strike - mid;
@@ -25,7 +25,7 @@ function breakevenInfo(contract, price, riskFreeRate) {
   // src/lib/blackScholes.js and the Options > Analytics tab for the full
   // probability breakdown (ITM %, touch %, spread PoP).
   const t = dte != null ? dte / 365 : null;
-  const popPct = price > 0 && t > 0 && iv > 0 ? probOfProfit(side, breakeven, price, t, iv, riskFreeRate) : null;
+  const popPct = price > 0 && t > 0 && iv > 0 ? probOfProfit(side, breakeven, price, t, iv, riskFreeRate, dividendYield) : null;
   return { breakeven, toBreakevenPct, popPct };
 }
 
@@ -33,7 +33,7 @@ function breakevenInfo(contract, price, riskFreeRate) {
 // the Chain/Volatility/Opportunities/Strategies pages, by the parent (see
 // App.jsx's chain-fetch effect) since it's a real metered API call against
 // MarketData.app and switching between those pages shouldn't re-fetch it.
-export default function OptionsChainPanel({ symbol, active, chain, expiration, loading, error, bias, price, riskFree }) {
+export default function OptionsChainPanel({ symbol, active, chain, expiration, loading, error, bias, price, riskFree, dividendYield }) {
   const [side, setSide] = useState(bias === 'PUT' ? 'put' : 'call');
 
   if (!active) return null;
@@ -47,7 +47,7 @@ export default function OptionsChainPanel({ symbol, active, chain, expiration, l
   const rows = contracts
     .filter((c) => c.side === side && c.strike != null)
     .sort((a, b) => b.strike - a.strike)
-    .map((c) => ({ contract: c, ...breakevenInfo(c, price, riskFree?.rate) }));
+    .map((c) => ({ contract: c, ...breakevenInfo(c, price, riskFree?.rate, dividendYield ?? 0) }));
   const dividerIndex = price != null ? rows.findIndex((r) => r.contract.strike <= price) : -1;
 
   return (
