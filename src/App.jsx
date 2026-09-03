@@ -56,7 +56,7 @@ import {
 } from './lib/optionsChain.js';
 import { getAvailableExpirations, filterByExpiration } from './lib/optionsExpirations.js';
 import { resolveRiskFreeRate, resolveDividendYield } from './lib/optionsAnalytics.js';
-import ExpirationToggle from './components/ExpirationToggle.jsx';
+import ExpirationSelector from './components/ExpirationSelector.jsx';
 import { daysBetween, fmtDate } from './lib/format.js';
 
 const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'earnings', 'news', 'edgar', 'peers'];
@@ -425,13 +425,13 @@ export default function App() {
       minOpenInterest: DEFAULT_MIN_OPEN_INTEREST,
       minVolume: DEFAULT_MIN_VOLUME,
       marketDataKey: marketDataKey || undefined,
-      // Bounded to standard monthly expirations rather than every listed
-      // weekly/LEAP -- fetching literally every expiration for a symbol in
-      // one request (no dte/expiration filter at all) risks a large,
-      // slow response that can time out upstream, especially on a free-tier
-      // key. Monthlies alone still cover a normal date range for the
-      // expiration toggle without that risk.
-      monthly: true,
+      // No monthly/weekly restriction: the expiration picker offers "days
+      // out" targets down to ~7 days, and monthlies alone can't honor a
+      // short horizon (the nearest monthly is often weeks away), so the
+      // near-term weeklies have to be in the response. The minOpenInterest
+      // floor and strikeLimit still bound the payload -- illiquid strikes
+      // and far LEAP strikes are trimmed -- so this stays a single, cached
+      // request per symbol rather than one call per expiration.
     })
       .then((json) => {
         if (!cancelled) setChain(json);
@@ -570,7 +570,7 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
+            <ExpirationSelector expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
 
             <div style={{ display: optionsSubTab === 'analytics' ? 'block' : 'none' }}>
               {loadedSymbol ? (
@@ -655,7 +655,7 @@ export default function App() {
           </div>
 
           <div style={{ display: activePage === 'chain' ? 'block' : 'none' }}>
-            <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
+            <ExpirationSelector expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
             {loadedSymbol ? (
               <OptionsChainPanel
                 symbol={loadedSymbol}

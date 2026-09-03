@@ -1701,22 +1701,73 @@ th.sortable:hover {
   margin: 0 var(--space-3) var(--space-3);
 }
 
-.expiration-dropdown-row {
-  display: flex;
+/* ---------- expiration selector (days-out chips + exact-date dropdown) ---------- */
+
+.expiration-selector {
   margin: 0 var(--space-3) var(--space-3);
 }
 
-.expiration-dropdown-row label {
+.expiration-targets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.expiration-targets-label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  margin-right: var(--space-1);
+}
+
+.expiration-chip {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  padding: 5px 14px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.expiration-chip:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.expiration-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.expiration-exact {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--muted);
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--muted-2);
 }
 
-.expiration-dropdown-row select {
+.expiration-exact select {
   font-family: var(--font-mono);
-  padding: 6px 10px;
+  padding: 5px 10px;
+}
+
+.expiration-help {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.expiration-help strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* ---------- options chain call/put toggle + price divider ---------- */

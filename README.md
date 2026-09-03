@@ -314,6 +314,27 @@ user-facing summary.)*
   more bullish / ▼ more bearish / – stable read, same convention as the Trends tab's grade movers. Click any row
   to open that ticker in the Terminal tab.
 
+### Choosing an expiration (the "days out" picker)
+
+Every Options page (Analytics, Volatility, Opportunities, Strategies) and the standalone Options Chain page share
+one expiration picker (`src/components/ExpirationSelector.jsx`, `src/lib/expirationTargets.js`) and one cached
+chain fetch. The picker offers two ways to choose, because the whole page — every strike, probability, expected
+move, and spread — is computed for a *single* expiration date at a time:
+
+- **"Days out" chips** — `7D / 14D / 30D / 45D / 60D / 90D`, the way a trader frames it. Each snaps to whichever
+  listed expiration lands closest to that many calendar days out, so a chip always resolves to a real date even
+  when the underlying doesn't list a contract exactly N days away (the active chip is the one that best matches the
+  selected expiration; a very short or very long expiration that matches no horizon simply lights none). A one-line
+  caption spells out the resolved date and its days-to-expiration so it's never a mystery which contracts are on
+  screen.
+- **Exact-date dropdown** — every listed expiration with its days-out, for when a specific date matters.
+
+The shared fetch pulls **all** of a symbol's listed expirations (no monthly-only restriction), bounded by the
+open-interest floor and `strikeLimit` rather than by dropping dates — this is deliberate, because a monthly-only
+chain can't honor a short "7 days out" horizon (the nearest monthly is usually weeks away). It's still a single
+metered request per symbol, cached, with the client filtering to the selected expiration; switching horizons or
+pages re-uses it and never re-fetches.
+
 ### Options > Analytics (IV Rank, probabilities, spread builder)
 
 `src/components/OptionsAnalyticsPanel.jsx`, backed by `src/lib/blackScholes.js`, `src/lib/ivRank.js`, and
@@ -410,19 +431,19 @@ model like Options Lean or the Opportunities score.
   header to MarketData.app — it never reaches the browser, and error responses are sanitized to a small fixed set
   of messages so an unexpected upstream failure can't accidentally echo anything token-adjacent back to the
   client.
-- **Live Options Chain panel** (`src/components/OptionsChainPanel.jsx`, `src/lib/optionsChain.js`) — the Options
-  tab's third panel, below Options Lean and its tracking. Fetches the real chain only while the Options tab is
-  actually open (a real API call against a paid token, unlike everything else that loads alongside the rest of
-  the Terminal tab), at the currently selected horizon's fixed DTE (30/180/360 for Short/Medium/Long — switching
-  horizons re-fetches the chain at that DTE), pre-filtered server-side to ≥100 open interest and ≥10 volume (a
-  liquidity floor, judgment call, not tuned per ticker). Shows:
+- **Live Options Chain panel** (`src/components/OptionsChainPanel.jsx`, `src/lib/optionsChain.js`) — the standalone
+  **Options Chain** nav page. Reads the shared, cached chain fetch (see "Choosing an expiration" above) rather than
+  fetching its own, so it shows whichever expiration the days-out picker has selected and switching expirations or
+  pages never re-fetches. The chain is fetched only while an Options-family page is open (a real API call against a
+  paid token, unlike everything else that loads with the Terminal tab), pre-filtered server-side by the shared
+  open-interest floor. Shows:
   - **ATM IV** — the average implied volatility of the call and put at the strike nearest the current price.
   - **Expected Move** — price × ATM IV × √(DTE/365), a real one-sigma expected range from actual implied
-    volatility, distinct from (and more principled than) the ATR-based strike band in the Options Lean panel
-    above it, which that panel keeps using since it works even without a MarketData.app token.
-  - **Candidate contracts** — the 6 real strikes closest to price ± 0.5× expected move, restricted to calls if
-    Options Lean's bias is CALL, puts if PUT, both sides near the money if NEUTRAL, with actual bid/mid/ask, IV,
-    delta, open interest, and volume per contract.
+    volatility, distinct from (and more principled than) the ATR-based strike band in the Options Lean panel,
+    which keeps using that since it works even without a MarketData.app token.
+  - **A full strike table** for the selected expiration, toggled between calls and puts, each row showing strike,
+    breakeven, distance-to-breakeven, **PoP %**, IV, open interest, and ask, with the current share price marked
+    inline. (Probability of profit shares the Black-Scholes model documented under Options > Analytics above.)
   - This is display-only — it does **not** feed back into Options Lean's Direction/Conviction score, which
     remains the same two-leg (technicals + financials) blend documented above. Real IV/EM/liquidity are shown
     alongside the heuristic, not merged into it, so the score keeps working identically for anyone without a
