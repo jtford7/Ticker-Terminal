@@ -314,6 +314,63 @@ user-facing summary.)*
   more bullish / ▼ more bearish / – stable read, same convention as the Trends tab's grade movers. Click any row
   to open that ticker in the Terminal tab.
 
+### Options > Analytics (IV Rank, probabilities, spread builder)
+
+`src/components/OptionsAnalyticsPanel.jsx`, backed by `src/lib/blackScholes.js`, `src/lib/ivRank.js`, and
+`src/lib/optionsAnalytics.js`. The first sub-tab of the Options page, and the one part of the Options page whose
+numbers are *not* heuristics — every figure below is standard Black-Scholes evaluated on the live chain, so it
+should agree with Thinkorswim / OptionStrat to well within a percentage point rather than being a judgment-call
+model like Options Lean or the Opportunities score.
+
+- **Risk-free rate.** All of it discounts at the live 3-month T-bill (FRED `DGS3MO`, added to the macro series in
+  `server/server.js` and read by `resolveRiskFreeRate()`), falling back to a hardcoded **4.5%** when no FRED key is
+  configured. The rate in force is stated in the panel's footnote. The pre-existing zero-rate helpers in
+  `optionsOpportunities.js` are deliberately left alone — changing them would silently move every Opportunities and
+  Strategies score — so the analytics path carries `r` and the heuristic scoring path does not.
+- **IV Rank / IV Percentile.** `(IV_now − IV_52wLow) / (IV_52wHigh − IV_52wLow) × 100`, alongside the share of
+  sampled days that were below today's IV. Both are shown because they disagree exactly where it matters: one spike
+  to a 52-week high compresses IV Rank for the rest of the year while leaving IV Percentile intact, so a low rank
+  next to a high percentile means the range is being set by a single outlier. Banded green (cheap, ≤30) / amber
+  (mid) / red (elevated, ≥70) with the regime read spelled out — *"IV elevated … favors selling premium"*.
+  - **Where the history comes from, and why there's a button.** MarketData.app has no IV-history endpoint. The only
+    real 52-week IV series is one metered chain request per historical session (`date=`), which would be ~250
+    requests per ticker for a daily series. So `fetchIvHistory()` samples **26 fortnightly points** across the
+    trailing year (each a ~30-day-tenor chain, 6 strikes, 4 at a time), and it runs **only when the user clicks
+    "Load 52-week IV history"** — the request count is stated on the button rather than quietly charged to your key
+    on every ticker you browse. Results are cached in `localStorage` (`tt_iv_history_v1`) per symbol per calendar
+    day, so revisiting a ticker the same day shows IV Rank immediately with no requests. Samples that fail (market
+    holidays, dates the provider has no chain for) are dropped; fewer than 4 good samples reads "n/a" rather than
+    ranking against a broken fetch.
+- **Probability to a price target.** A slider (±25% around spot, defaulting to 5% in the direction of the current
+  Options Lean) drives two numbers, deliberately kept separate because they answer different questions:
+  - **Finish probability** — `N(d₂)`, the chance the stock closes beyond the target on expiration day. This is the
+    one that matters if you hold to expiry.
+  - **Touch probability** — the closed-form first-passage probability for GBM (`probTouch()` in `blackScholes.js`),
+    the chance the stock trades *through* the level at any point first. Roughly double the finish probability near
+    the money, and the one that matters if you plan to close early. The exact form is used rather than the "touch ≈
+    2 × finish" rule of thumb, which drifts badly for long-dated or high-IV cases.
+  - IV for both comes from the chain's ATM IV at the selected expiration (not interpolated along the smile at the
+    target strike — the difference is well inside the noise of an IV that moves every tick).
+- **Strike probability table.** Every strike at the selected expiration with bid / ask / IV plus three probability
+  columns, colour-banded green ≥60 / amber ≥35 / red below:
+  - **PoP %** — probability of *profit*: finishing past the breakeven (strike ± premium).
+  - **ITM %** — probability of finishing past the *strike*, ignoring the premium. This is Thinkorswim's "Prob ITM".
+  - **Touch %** — probability of trading through that strike at any point before expiration.
+  - PoP % is also added to the **Live Options Chain** panel's table, next to "To Breakeven" — that column says how
+    far the stock has to move, PoP says how likely the move is.
+- **Vertical spread builder.** Click **Long** on one strike and **Short** on another and the panel prices the
+  spread: net debit/credit, max profit, max loss, breakeven, **reward-to-risk** (formatted the way a trader says it
+  — `5:1`, or `1:2.5` below parity), and a **combined PoP** (a vertical's payoff crosses zero exactly once, so the
+  single breakeven probability *is* the probability of profit). Legs must share a side and an expiration —
+  anything else is a different structure whose max-loss arithmetic would be wrong, so it's rejected with a reason
+  rather than a credible-looking wrong number. Per-share and per-contract figures both shown; priced at each leg's
+  mid, no commissions or slippage. Distinct from the **Strategies** sub-tab, which auto-generates and grades every
+  vertical it can find — this one prices the two legs *you* picked.
+- Same convention as the rest of the app: any input the model needs and doesn't have (no IV on a contract, an
+  expired tenor, no live price) reads "n/a" rather than being guessed at. Model outputs, not forecasts — they
+  assume no dividends, no early exercise or assignment, no drift beyond the risk-free rate, and that IV is a
+  correct estimate of future volatility.
+
 ### MarketData.app options chain
 
 - `server/marketdata.js` exports `getOptionsChain()`, a server-side-only function that calls MarketData.app's

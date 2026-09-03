@@ -21,6 +21,7 @@ import QuickSearchStrip from './components/QuickSearchStrip.jsx';
 import OptionsLeanPanel from './components/OptionsLeanPanel.jsx';
 import OptionsLeanHistoryPanel from './components/OptionsLeanHistoryPanel.jsx';
 import OptionsChainPanel from './components/OptionsChainPanel.jsx';
+import OptionsAnalyticsPanel from './components/OptionsAnalyticsPanel.jsx';
 import VolatilityPanel from './components/VolatilityPanel.jsx';
 import OpportunitiesPanel from './components/OpportunitiesPanel.jsx';
 import StrategiesPanel from './components/StrategiesPanel.jsx';
@@ -54,6 +55,7 @@ import {
   STRIKE_LIMIT,
 } from './lib/optionsChain.js';
 import { getAvailableExpirations, filterByExpiration } from './lib/optionsExpirations.js';
+import { resolveRiskFreeRate } from './lib/optionsAnalytics.js';
 import ExpirationToggle from './components/ExpirationToggle.jsx';
 import { daysBetween, fmtDate } from './lib/format.js';
 
@@ -65,15 +67,18 @@ const PANEL_KEYS = ['quote', 'profile', 'metrics', 'technicals', 'candles', 'ear
 // Chain doesn't refetch.
 const OPTIONS_CHAIN_PAGES = ['options', 'chain'];
 
-// Sub-tabs within the "Options" page -- ordered general-to-specific: broad
-// vol context, then curated picks, then constructed positions. Options
-// Chain (the raw chain) lives as its own top-level sidebar page instead.
+// Sub-tabs within the "Options" page. Analytics leads because it answers
+// the question that comes first -- is premium rich or cheap here, and how
+// likely is this trade to work -- before the tabs that assume you've
+// already decided to trade: broad vol context, then curated picks, then
+// constructed positions. Options Chain (the raw chain) lives as its own
+// top-level sidebar page instead.
 const OPTIONS_SUB_TABS = [
+  ['analytics', 'Analytics'],
   ['volatility', 'Volatility'],
   ['opportunities', 'Opportunities'],
   ['strategies', 'Strategies'],
 ];
-
 
 function isTypingTarget(el) {
   return Boolean(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -90,7 +95,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(!getApiKey());
   const [scoreWeights, setScoreWeights] = useState(() => loadScoreWeights());
   const [activePage, setActivePage] = useState('overview');
-  const [optionsSubTab, setOptionsSubTab] = useState('volatility');
+  const [optionsSubTab, setOptionsSubTab] = useState('analytics');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [optionsHorizon, setOptionsHorizon] = useState('short');
 
@@ -461,6 +466,11 @@ export default function App() {
   const chainAtmIvPct = chainAtmIv != null ? chainAtmIv * 100 : null;
   const ivHvRatio = chainAtmIvPct != null && realizedVol ? chainAtmIvPct / realizedVol : null;
 
+  // Risk-free rate for every Black-Scholes probability on the Analytics tab
+  // and the chain's PoP column -- the live 3-month T-bill when a FRED key is
+  // configured, otherwise the documented 4.5% default.
+  const riskFree = resolveRiskFreeRate(macroData);
+
   // One snapshot per ticker per horizon per day, recorded whenever a fully
   // computed lean is on screen -- there's no bulk background scan for this
   // (unlike the Composite Grade), so history only accumulates for tickers
@@ -555,6 +565,26 @@ export default function App() {
             </div>
             <ExpirationToggle expirations={availableExpirations} selected={selectedExpiration} onSelect={setSelectedExpiration} />
 
+            <div style={{ display: optionsSubTab === 'analytics' ? 'block' : 'none' }}>
+              {loadedSymbol ? (
+                <OptionsAnalyticsPanel
+                  symbol={loadedSymbol}
+                  chain={chain}
+                  expiration={selectedExpiration}
+                  loading={chainLoading}
+                  error={chainError}
+                  price={displayQuote?.c}
+                  bias={selectedLean.bias}
+                  marketDataKey={marketDataKey}
+                  riskFree={riskFree}
+                />
+              ) : (
+                <div className="panel area-full">
+                  <div className="empty-state">Load a ticker to see options analytics here.</div>
+                </div>
+              )}
+            </div>
+
             <div style={{ display: optionsSubTab === 'volatility' ? 'block' : 'none' }}>
               {loadedSymbol ? (
                 <VolatilityPanel
@@ -628,6 +658,7 @@ export default function App() {
                 error={chainError}
                 bias={selectedLean.bias}
                 price={displayQuote?.c}
+                riskFree={riskFree}
               />
             ) : (
               <div className="panel area-full">

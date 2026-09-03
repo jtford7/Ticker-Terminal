@@ -4,6 +4,8 @@ import KVRow from './KVRow.jsx';
 import { computeAtmIv, computeExpectedMove, describeChainError } from '../lib/optionsChain.js';
 import { filterByExpiration } from '../lib/optionsExpirations.js';
 import { fmtPrice, fmtPct, colorClassForSign } from '../lib/format.js';
+import { probOfProfit } from '../lib/blackScholes.js';
+import { probabilityTone } from '../lib/optionsAnalytics.js';
 
 export function fmtIv(v) {
   return v != null ? `${(v * 100).toFixed(1)}%` : null;
@@ -13,19 +15,25 @@ export function fmtIv(v) {
 // direction that favors the buyer (up for a call, down for a put) -- a
 // positive number always means "price needs to move this much further,"
 // regardless of side.
-function breakevenInfo(contract, price) {
-  const { side, strike, mid } = contract;
-  if (strike == null || mid == null) return { breakeven: null, toBreakevenPct: null };
+function breakevenInfo(contract, price, riskFreeRate) {
+  const { side, strike, mid, iv, dte } = contract;
+  if (strike == null || mid == null) return { breakeven: null, toBreakevenPct: null, popPct: null };
   const breakeven = side === 'call' ? strike + mid : strike - mid;
   const toBreakevenPct = price ? ((side === 'call' ? breakeven - price : price - breakeven) / price) * 100 : null;
-  return { breakeven, toBreakevenPct };
+  // "To Breakeven" says how far the stock has to move; PoP says how likely
+  // that move is, which is the question a trader is actually asking. See
+  // src/lib/blackScholes.js and the Options > Analytics tab for the full
+  // probability breakdown (ITM %, touch %, spread PoP).
+  const t = dte != null ? dte / 365 : null;
+  const popPct = price > 0 && t > 0 && iv > 0 ? probOfProfit(side, breakeven, price, t, iv, riskFreeRate) : null;
+  return { breakeven, toBreakevenPct, popPct };
 }
 
 // Pure display component -- the chain itself is fetched once, shared across
 // the Chain/Volatility/Opportunities/Strategies pages, by the parent (see
 // App.jsx's chain-fetch effect) since it's a real metered API call against
 // MarketData.app and switching between those pages shouldn't re-fetch it.
-export default function OptionsChainPanel({ symbol, active, chain, expiration, loading, error, bias, price }) {
+export default function OptionsChainPanel({ symbol, active, chain, expiration, loading, error, bias, price, riskFree }) {
   const [side, setSide] = useState(bias === 'PUT' ? 'put' : 'call');
 
   if (!active) return null;
@@ -39,7 +47,7 @@ export default function OptionsChainPanel({ symbol, active, chain, expiration, l
   const rows = contracts
     .filter((c) => c.side === side && c.strike != null)
     .sort((a, b) => b.strike - a.strike)
-    .map((c) => ({ contract: c, ...breakevenInfo(c, price) }));
+    .map((c) => ({ contract: c, ...breakevenInfo(c, price, riskFree?.rate) }));
   const dividerIndex = price != null ? rows.findIndex((r) => r.contract.strike <= price) : -1;
 
   return (
@@ -84,6 +92,12 @@ export default function OptionsChainPanel({ symbol, active, chain, expiration, l
                     <th>Strike</th>
                     <th className="right">Breakeven</th>
                     <th className="right">To Breakeven</th>
+                    <th
+                      className="right"
+                      title="Probability of profit: the chance this contract finishes past its breakeven (strike ± premium) at expiration, from Black-Scholes using the contract's own implied volatility. See Options > Analytics for ITM and touch probabilities."
+                    >
+                      PoP %
+                    </th>
                     <th className="right">IV</th>
                     <th className="right">OI</th>
                     <th className="right">Ask</th>
@@ -94,7 +108,7 @@ export default function OptionsChainPanel({ symbol, active, chain, expiration, l
                     <Fragment key={r.contract.optionSymbol}>
                       {i === dividerIndex && (
                         <tr className="chain-price-divider">
-                          <td colSpan={6}>Share price: {fmtPrice(price)}</td>
+                          <td colSpan={7}>Share price: {fmtPrice(price)}</td>
                         </tr>
                       )}
                       <tr>
@@ -102,6 +116,9 @@ export default function OptionsChainPanel({ symbol, active, chain, expiration, l
                         <td className="right num">{r.breakeven != null ? fmtPrice(r.breakeven) : <span className="na">n/a</span>}</td>
                         <td className={`right num ${r.toBreakevenPct != null ? colorClassForSign(-r.toBreakevenPct) : ''}`}>
                           {r.toBreakevenPct != null ? fmtPct(r.toBreakevenPct) : <span className="na">n/a</span>}
+                        </td>
+                        <td className={`right num ${probabilityTone(r.popPct)}`}>
+                          {r.popPct != null ? `${r.popPct.toFixed(1)}%` : <span className="na">n/a</span>}
                         </td>
                         <td className="right num">{fmtIv(r.contract.iv) ?? <span className="na">n/a</span>}</td>
                         <td className="right num">{r.contract.openInterest ?? <span className="na">n/a</span>}</td>
@@ -117,7 +134,9 @@ export default function OptionsChainPanel({ symbol, active, chain, expiration, l
           <p className="footnote" style={{ marginTop: 10 }}>
             Real market data from MarketData.app — actual strikes, ask price, open interest, and implied volatility,
             not a heuristic. Breakeven = strike {side === 'call' ? '+' : '−'} option mid price; "To Breakeven" is how
-            far the stock still needs to move in your favor to get there, not a probability. Still informational
+            far the stock still needs to move in your favor to get there; "PoP %" is how likely that move is, from
+            Black-Scholes at each contract's own implied volatility (Options &gt; Analytics breaks that down further
+            into in-the-money and touch probabilities, and prices multi-leg spreads). Still informational
             only: this shows what's on the chain right now, not a recommendation to trade it, and prices move
             continuously while a real chain doesn't refresh here until you reload this page.
           </p>

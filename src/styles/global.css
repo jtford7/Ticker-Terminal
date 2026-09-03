@@ -1797,3 +1797,165 @@ th.sortable:hover {
 .compare-col-ticker:hover {
   color: var(--accent);
 }
+
+/* ---------- options analytics tab ---------- */
+
+.iv-rank-block {
+  margin-bottom: var(--space-3);
+}
+
+.iv-rank-headline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.iv-rank-value {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.iv-rank-badge {
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  padding: 2px 10px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* Where today's IV sits inside its own 52-week range. Deliberately reads
+   left-to-right cheap -> expensive, so a nearly-full bar is the "premium is
+   rich" signal at a glance. */
+.iv-rank-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--green), var(--warn), var(--red));
+  margin: var(--space-3) 0 4px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Marks where today's IV sits. The portion past the marker is dimmed by
+   the ::after rather than the gradient being truncated, so the full
+   cheap -> rich scale stays visible as the thing the marker is read
+   against. */
+.iv-rank-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-right: 3px solid var(--text);
+  border-radius: 3px;
+}
+
+.iv-rank-fill::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 0;
+  bottom: 0;
+  width: 100vw;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* Sticky header on the strike-probability table: the list is long enough
+   to scroll inside its own box, and a probability column is unreadable
+   once you can't see which column it is. */
+.strike-prob-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+
+.target-block {
+  margin-bottom: var(--space-3);
+}
+
+.target-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.target-controls label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.target-controls input[type='range'] {
+  flex: 1 1 220px;
+  min-width: 160px;
+  accent-color: var(--accent);
+}
+
+.target-number {
+  width: 100px;
+  font-family: var(--font-mono);
+  padding: 6px 8px;
+}
+
+.target-headline {
+  font-size: var(--text-base);
+  margin: var(--space-2) 0;
+}
+
+.leg-picker {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.leg-picker button {
+  padding: 2px 8px;
+  font-size: var(--text-xs);
+  border-radius: var(--radius-pill);
+}
+
+.leg-picker button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--panel-hover);
+}
+
+tbody tr.leg-selected {
+  background: var(--cyan-bg);
+}
+
+.spread-headline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.spread-kind {
+  font-weight: 700;
+  font-size: var(--text-base);
+}
+
+.spread-rr {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+/* An inline "Refresh" action inside a footnote -- a button for behavior
+   and accessibility, styled as the link it reads as. */
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:disabled {
+  color: var(--muted-2);
+  cursor: default;
+}

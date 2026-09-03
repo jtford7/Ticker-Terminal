@@ -6,28 +6,17 @@
 // approximation (no dividend yield, no risk-free-rate drift), consistent
 // with the zero-drift expected-move calc already used in optionsChain.js.
 
+// normalCdf (and the erf approximation behind it) lives in
+// blackScholes.js, the shared home for the math both this heuristic
+// scoring path and the Analytics tab's probability calculations use.
+// Re-exported here so the existing import surface of this module is
+// unchanged.
+import { normalCdf } from './blackScholes.js';
+
+export { normalCdf };
+
 function clamp(v, lo = 0, hi = 100) {
   return Math.min(hi, Math.max(lo, v));
-}
-
-// Abramowitz & Stegun 7.1.26 erf approximation (~1e-7 max error) -- good
-// enough for a POP estimate, no external stats library needed.
-function erf(x) {
-  const sign = x < 0 ? -1 : 1;
-  const ax = Math.abs(x);
-  const a1 = 0.254829592;
-  const a2 = -0.284496736;
-  const a3 = 1.421413741;
-  const a4 = -1.453152027;
-  const a5 = 1.061405429;
-  const p = 0.3275911;
-  const t = 1 / (1 + p * ax);
-  const y = 1 - ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t * Math.exp(-ax * ax);
-  return sign * y;
-}
-
-export function normalCdf(x) {
-  return 0.5 * (1 + erf(x / Math.SQRT2));
 }
 
 // Zero-rate, zero-dividend Black-Scholes -- d1/d2 with r=0, q=0.

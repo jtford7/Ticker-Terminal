@@ -169,6 +169,11 @@ const MACRO_SERIES = {
   unemployment: 'UNRATE', // unemployment rate, %
   yieldCurve: 'T10Y2Y', // 10Y-2Y treasury yield spread, pp
   treasury10y: 'DGS10', // 10-year treasury constant maturity rate, %
+  // 3-month T-bill -- the conventional short rate for discounting listed
+  // options, used as the risk-free rate in Options > Analytics (see
+  // resolveRiskFreeRate() in src/lib/optionsAnalytics.js). Falls back to a
+  // hardcoded 4.5% when no FRED key is configured.
+  treasury3m: 'DGS3MO', // 3-month treasury constant maturity rate, %
 };
 const FRED_KEY_RE = /^[A-Za-z0-9]{10,64}$/;
 
