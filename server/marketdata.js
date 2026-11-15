@@ -1,6 +1,6 @@
 // MarketData.app options-chain integration -- server-side only. This file is
-// only ever imported by server/server.js (a standalone Node process, not
-// part of the Vite client bundle), so the token it reads never ships to the
+// only ever imported by server/api.js (run by the Node server or the
+// Cloudflare Worker, never part of the Vite client bundle), so the token it reads never ships to the
 // browser. Never log the raw upstream response or the request URL (which
 // carries the token as a query param, see getOptionsChain below) -- only
 // the sanitized Error messages thrown below should surface upward.
@@ -115,7 +115,10 @@ function normalizeContracts(raw) {
  * });
  */
 export async function getOptionsChain(params = {}) {
-  const token = params.token || process.env.MARKETDATA_TOKEN;
+  // `process` doesn't exist on Cloudflare Workers -- there the caller
+  // (server/api.js) always passes the Worker's env token in params.token.
+  const token =
+    params.token || (typeof process !== 'undefined' ? process.env?.MARKETDATA_TOKEN : undefined);
   if (!token) {
     throw new Error('MARKETDATA_TOKEN is not configured');
   }

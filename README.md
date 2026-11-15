@@ -36,6 +36,34 @@ npm start
 `npm start` serves the built `dist/` directory and the `/api/candles` proxy from a single Express
 process on `$PORT` (default 8080).
 
+## Deploy (Cloudflare Workers — free tier)
+
+The same app runs on Cloudflare Workers: the Vite build is served as static assets, and
+`/api/*` runs `worker/index.js`, which calls the same shared route handler (`server/api.js`)
+the Express server uses. Config is in `wrangler.jsonc`. No cold starts, and the free plan
+(100k requests/day) easily covers this workload.
+
+**Option A — from your machine:**
+
+```bash
+npx wrangler login
+npm run deploy:cloudflare
+```
+
+**Option B — auto-deploy from GitHub:** Cloudflare dashboard → **Workers & Pages → Create →
+Import a repository**, pick this repo, set build command `npm run build` and deploy command
+`npx wrangler deploy`. Every push to the chosen branch then redeploys.
+
+Optional server-side settings (Worker → Settings → Variables and Secrets, or the CLI):
+
+```bash
+npx wrangler secret put MARKETDATA_TOKEN
+```
+
+`SEC_EDGAR_CONTACT` and the `GITHUB_DATA_*` overrides can go in `wrangler.jsonc` under `vars`.
+If you use the background-scan workflows, set the `DEPLOYED_URL` Actions variable to your
+`*.workers.dev` URL. Local preview of the Worker build: `npm run dev:cloudflare`.
+
 ## Deploy (Render — free tier)
 
 1. Push this repo to GitHub (already done if you're reading this from the deployed branch).
