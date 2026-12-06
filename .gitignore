@@ -2,4 +2,19 @@ node_modules
 dist
 .DS_Store
 *.log
+
+# Local secrets and tool state. .env.example is the tracked template
+# (placeholders only) and stays in the repo.
 .env
+.env.*
+!.env.example
+.dev.vars
+.wrangler
+
+# Keys and credential files
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
